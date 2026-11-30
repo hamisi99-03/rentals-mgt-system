@@ -359,6 +359,15 @@ def tenant_list(request):
     for tenant in tenant_rows:
         lease = active_by_tenant.get(tenant.pk)
         tenant.display_unit = tenant.primary_unit or (lease.unit if lease else None)
+
+    total_tenants = len(tenant_rows)
+    active_tenants = sum(1 for t in tenant_rows if t.status == Tenant.STATUS_ACTIVE)
+    former_tenants = sum(1 for t in tenant_rows if t.status == Tenant.STATUS_FORMER)
+    active_leases = len(active_by_tenant)
+
+    def _percent(part, whole):
+        return min(100, round(part * 100 / whole)) if whole else 0
+
     return render(
         request,
         "property/tenant_list.html",
@@ -368,10 +377,13 @@ def tenant_list(request):
             "query": query,
             "selected_status": status,
             "counts": {
-                "total": len(tenant_rows),
-                "active": sum(1 for t in tenant_rows if t.status == Tenant.STATUS_ACTIVE),
-                "former": sum(1 for t in tenant_rows if t.status == Tenant.STATUS_FORMER),
-                "leases": len(active_by_tenant),
+                "total": total_tenants,
+                "active": active_tenants,
+                "former": former_tenants,
+                "leases": active_leases,
+                "active_pct": _percent(active_tenants, total_tenants),
+                "former_pct": _percent(former_tenants, total_tenants),
+                "lease_pct": _percent(active_leases, total_tenants),
             },
         },
     )

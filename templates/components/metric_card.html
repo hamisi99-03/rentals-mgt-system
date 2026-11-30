@@ -1,5 +1,14 @@
 <div class="metric-card">
-  <div class="metric-card__label">{{ label }}</div>
+  <div class="metric-card__top">
+    <div class="metric-card__label">{{ label }}</div>
+    {% if icon %}
+      <span class="metric-card__icon">{% include 'components/icon.html' with name=icon %}</span>
+    {% endif %}
+  </div>
   <div class="metric-card__value">{{ value }}</div>
-  {% if hint %}<div class="metric-card__hint">{{ hint }}</div>{% endif %}
+  <div class="metric-card__meta">
+    {% if trend %}<span class="trend trend--{{ trend_tone|default:'up' }}">{{ trend }}</span>{% endif %}
+    {% if hint %}<span class="metric-card__hint">{{ hint }}</span>{% endif %}
+  </div>
+  {% if progress or progress == 0 %}<div class="metric-card__progress"><span style="width: {{ progress }}%"></span></div>{% endif %}
 </div>

@@ -25,6 +25,7 @@
   <link rel="apple-touch-icon" href="{% static 'img/apple-touch-icon-180.png' %}">
   <link rel="stylesheet" href="{% static 'css/theme.css' %}">
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <link rel="stylesheet" href="{% static 'css/redesign.css' %}">
   <link rel="stylesheet" href="{% static 'css/print.css' %}" media="print">
   {% block head %}{% endblock %}
 </head>
@@ -44,14 +45,21 @@
     <a class="skip-link" href="#main">Skip to content</a>
     <div class="app-shell">
       <aside class="sidebar" id="sidebar">
-        <a class="sidebar__brand" href="{% url 'dashboard' %}">
-          <img class="brand__mark" src="{% static 'img/icon-building-1024.png' %}" alt="" width="32" height="32">
-          <span class="brand__name">{{ app_settings.company_name }}</span>
-        </a>
+        <div class="sidebar__brand">
+          <a class="sidebar__brand-link" href="{% url 'dashboard' %}">
+            <img class="brand__mark" src="{% static 'img/icon-building-1024.png' %}" alt="" width="32" height="32">
+            <span class="brand__name">{{ app_settings.company_name }}</span>
+          </a>
+          <button type="button" class="icon-button sidebar__collapse" data-sidebar-collapse
+                  aria-label="Collapse navigation" aria-expanded="true">
+            {% include 'components/icon.html' with name='chevrons-left' %}
+          </button>
+        </div>
         <nav class="sidebar__nav" aria-label="Main">
           {% for item in nav_items %}
             <a class="nav-link{% if active_nav == item.key %} is-active{% endif %}"
                href="{% url item.url_name %}"
+               title="{{ item.label }}"
                {% if active_nav == item.key %}aria-current="page"{% endif %}>
               {% include 'components/icon.html' with name=item.icon %}
               <span>{{ item.label }}</span>
@@ -62,6 +70,7 @@
           Offline edition &middot; {{ app_settings.currency }}
         </div>
       </aside>
+      <div class="sidebar-scrim" data-sidebar-close></div>
 
       <div class="main">
         <header class="topbar">
@@ -72,11 +81,13 @@
             {% include 'components/icon.html' with name='search' %}
             <label class="sr-only" for="global-search">Search tenants, units, invoices</label>
             <input class="input" id="global-search" type="search" name="q" value="{{ request.GET.q|default:'' }}"
-                   placeholder="Search tenants, units, invoices..." autocomplete="off">
+                   placeholder="Search tenants, units, invoices..." autocomplete="off"
+                   aria-keyshortcuts="/ Control+K Meta+K">
+            <span class="search-hint" aria-hidden="true"><kbd>/</kbd></span>
           </form>
           <div class="topbar__actions">
             <button type="button" class="btn btn--sm" data-nav-back aria-label="Go back">
-              {% include 'components/icon.html' with name='arrow-left' %} Back
+              {% include 'components/icon.html' with name='arrow-left' %} <span class="hide-xs">Back</span>
             </button>
             <a class="btn btn--primary btn--sm" href="{% url 'payment_new' %}">
               {% include 'components/icon.html' with name='plus' %} Record payment

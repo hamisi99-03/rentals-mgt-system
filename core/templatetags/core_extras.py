@@ -117,6 +117,41 @@ def audit_summary(changes):
 
 
 @register.filter
+def initials(value):
+    """Return up to two initials for avatar badges."""
+    text = str(value or "").strip()
+    if not text:
+        return "-"
+    words = [word for word in text.replace("-", " ").split() if word]
+    if not words:
+        return text[:1].upper()
+    if len(words) == 1:
+        return words[0][:2].upper()
+    return (words[0][0] + words[1][0]).upper()
+
+
+AVATAR_TONES = ("emerald", "sky", "violet", "amber", "rose")
+TRADE_TONES = ("emerald", "sky", "violet", "amber", "rose", "slate")
+
+
+def _stable_tone(value, tones):
+    text = str(value or "").strip().lower()
+    if not text:
+        return "slate"
+    return tones[sum(ord(char) for char in text) % len(tones)]
+
+
+@register.filter
+def avatar_tone(value):
+    return _stable_tone(value, AVATAR_TONES)
+
+
+@register.filter
+def trade_tone(value):
+    return _stable_tone(value, TRADE_TONES)
+
+
+@register.filter
 def basename(value):
     return str(value).replace("\\", "/").rstrip("/").split("/")[-1]
 

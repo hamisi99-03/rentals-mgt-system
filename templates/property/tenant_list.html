@@ -17,19 +17,21 @@
 
   <div class="stack">
     <div class="metric-grid">
-      {% include 'components/metric_card.html' with label='Tenants' value=counts.total hint='Matching filters' %}
-      {% include 'components/metric_card.html' with label='Active' value=counts.active hint='Current tenants' %}
-      {% include 'components/metric_card.html' with label='Former' value=counts.former hint='Archived' %}
-      {% include 'components/metric_card.html' with label='Active leases' value=counts.leases hint='Occupied units today' %}
+      {% include 'components/metric_card.html' with label='Tenants' value=counts.total hint='Matching filters' icon='tenants' %}
+      {% include 'components/metric_card.html' with label='Active' value=counts.active hint='Current tenants' icon='check' progress=counts.active_pct %}
+      {% include 'components/metric_card.html' with label='Former' value=counts.former hint='Archived' icon='activity' progress=counts.former_pct %}
+      {% include 'components/metric_card.html' with label='Active leases' value=counts.leases hint='Occupied units today' icon='billing' progress=counts.lease_pct %}
     </div>
 
-    <section class="panel">
-      <form method="get" class="row">
-        <div class="form-field" style="min-width:240px">
+    <section class="data-card" aria-label="Tenant directory">
+      <form method="get" class="table-toolbar" role="search">
+        <div class="search-field">
           <label class="sr-only" for="tenant-search">Search tenants</label>
-          <input class="input" id="tenant-search" type="search" name="q" value="{{ query }}" placeholder="Search business, trade, contact or unit...">
+          {% include 'components/icon.html' with name='search' %}
+          <input class="input" id="tenant-search" type="search" name="q" value="{{ query }}"
+                 placeholder="Search business, trade, contact or unit..." autocomplete="off">
         </div>
-        <div class="form-field">
+        <div class="filter-group">
           <label class="sr-only" for="tenant-status">Status</label>
           <select class="select" id="tenant-status" name="status">
             <option value="">All statuses</option>
@@ -37,36 +39,234 @@
               <option value="{{ value }}"{% if selected_status == value %} selected{% endif %}>{{ label }}</option>
             {% endfor %}
           </select>
+          <button type="submit" class="btn">{% include 'components/icon.html' with name='filter' %} Filter</button>
+          {% if query or selected_status %}<a class="btn btn--ghost" href="{% url 'tenants' %}">Clear</a>{% endif %}
         </div>
-        <button type="submit" class="btn">Filter</button>
-        {% if query or selected_status %}<a class="btn btn--ghost" href="{% url 'tenants' %}">Clear</a>{% endif %}
       </form>
-    </section>
 
-    <div class="table-wrap">
-      <table class="data-table">
-        <thead>
-          <tr><th>Business</th><th>Trade</th><th>Unit</th><th>Contact</th><th>Status</th><th></th></tr>
-        </thead>
-        <tbody>
-          {% for tenant in tenants %}
+      <div class="table-wrap tenant-table-desktop">
+        <table class="data-table data-table--sticky">
+          <thead>
             <tr>
-              <td><a class="table-link" href="{% url 'tenant_detail' tenant.pk %}">{{ tenant.business_name }}</a></td>
-              <td class="text-muted">{{ tenant.trade|default:"-" }}</td>
-              <td>{% if tenant.display_unit %}{{ tenant.display_unit.code }}{% else %}<span class="text-faint">-</span>{% endif %}</td>
-              <td>
-                {% if tenant.primary_contact %}
-                  {{ tenant.primary_contact.name }}{% if tenant.primary_contact.phone %} &middot; {{ tenant.primary_contact.phone }}{% endif %}
-                {% else %}<span class="text-faint">-</span>{% endif %}
-              </td>
-              <td>{% include 'components/badge.html' with label=tenant.get_status_display tone=tenant.status|status_tone %}</td>
-              <td class="is-numeric"><a class="btn btn--sm" href="{% url 'tenant_detail' tenant.pk %}">Open</a></td>
+              <th>Business</th>
+              <th>Trade</th>
+              <th>Unit</th>
+              <th>Contact</th>
+              <th>Status</th>
+              <th>Actions</th>
             </tr>
-          {% empty %}
-            <tr><td class="table-empty" colspan="6">No tenants match. <a href="{% url 'tenant_create' %}">Add a tenant</a> or import a workbook.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            {% for tenant in tenants %}
+              <tr>
+                <td>
+                  <div class="entity">
+                    <span class="entity-avatar entity-avatar--{{ tenant.business_name|avatar_tone }}">{{ tenant.business_name|initials }}</span>
+                    <div class="entity__text">
+                      <a class="entity__name" href="{% url 'tenant_detail' tenant.pk %}">{{ tenant.business_name }}</a>
+                      {% if tenant.id_or_kra_pin %}<span class="entity__meta">{{ tenant.id_or_kra_pin }}</span>{% endif %}
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  {% if tenant.trade %}
+                    <span class="trade-pill trade-pill--{{ tenant.trade|trade_tone }}">{{ tenant.trade }}</span>
+                  {% else %}
+                    <span class="text-faint">-</span>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if tenant.display_unit %}
+                    <span class="unit-badge">{{ tenant.display_unit.code }}</span>
+                  {% else %}
+                    <span class="text-faint">-</span>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if tenant.primary_contact %}
+                    <div class="contact">
+                      <span class="contact__name">{{ tenant.primary_contact.name }}</span>
+                      {% if tenant.primary_contact.phone %}
+                        <span class="contact__phone">
+                          <span>{{ tenant.primary_contact.phone }}</span>
+                          <span class="contact__actions">
+                            <button type="button" class="contact-action" data-copy="{{ tenant.primary_contact.phone }}"
+                                    aria-label="Copy phone number">
+                              {% include 'components/icon.html' with name='copy' %}
+                            </button>
+                            <a class="contact-action" href="tel:{{ tenant.primary_contact.phone }}"
+                               aria-label="Call {{ tenant.primary_contact.name }}">
+                              {% include 'components/icon.html' with name='phone' %}
+                            </a>
+                          </span>
+                        </span>
+                      {% endif %}
+                    </div>
+                  {% else %}
+                    <span class="text-faint">-</span>
+                  {% endif %}
+                </td>
+                <td>{% include 'components/badge.html' with label=tenant.get_status_display tone=tenant.status|status_tone %}</td>
+                <td>
+                  <div class="row-actions">
+                    <button type="button" class="btn btn--sm btn--ghost" data-drawer-trigger
+                            data-name="{{ tenant.business_name }}"
+                            data-initials="{{ tenant.business_name|initials }}"
+                            data-tone="{{ tenant.business_name|avatar_tone }}"
+                            data-trade="{{ tenant.trade|default:'-' }}"
+                            data-trade-tone="{{ tenant.trade|trade_tone }}"
+                            data-unit="{% if tenant.display_unit %}{{ tenant.display_unit.code }}{% else %}-{% endif %}"
+                            data-status="{{ tenant.get_status_display }}"
+                            data-status-tone="{{ tenant.status|status_tone }}"
+                            data-contact="{% if tenant.primary_contact %}{{ tenant.primary_contact.name }}{% else %}-{% endif %}"
+                            data-phone="{% if tenant.primary_contact %}{{ tenant.primary_contact.phone|default:'' }}{% endif %}"
+                            data-detail-url="{% url 'tenant_detail' tenant.pk %}"
+                            data-edit-url="{% url 'tenant_edit' tenant.pk %}">
+                      View
+                    </button>
+                    <details class="row-menu">
+                      <summary aria-label="More actions for {{ tenant.business_name }}">
+                        {% include 'components/icon.html' with name='more-horizontal' %}
+                      </summary>
+                      <div class="row-menu__panel">
+                        <a href="{% url 'tenant_detail' tenant.pk %}">
+                          {% include 'components/icon.html' with name='external-link' %} Open full record
+                        </a>
+                        <a href="{% url 'tenant_edit' tenant.pk %}">
+                          {% include 'components/icon.html' with name='edit' %} Edit tenant
+                        </a>
+                        {% if tenant.primary_contact.phone %}
+                          <a href="tel:{{ tenant.primary_contact.phone }}">
+                            {% include 'components/icon.html' with name='phone' %} Call contact
+                          </a>
+                        {% endif %}
+                      </div>
+                    </details>
+                  </div>
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td class="table-empty" colspan="6">No tenants match. <a href="{% url 'tenant_create' %}">Add a tenant</a> or import a workbook.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="tenant-mobile-list">
+        {% for tenant in tenants %}
+          <article class="tenant-card">
+            <div class="tenant-card__head">
+              <span class="entity-avatar entity-avatar--{{ tenant.business_name|avatar_tone }}">{{ tenant.business_name|initials }}</span>
+              <div class="entity__text">
+                <a class="entity__name" href="{% url 'tenant_detail' tenant.pk %}">{{ tenant.business_name }}</a>
+                {% if tenant.id_or_kra_pin %}<span class="entity__meta">{{ tenant.id_or_kra_pin }}</span>{% endif %}
+              </div>
+              {% include 'components/badge.html' with label=tenant.get_status_display tone=tenant.status|status_tone %}
+            </div>
+            <div class="tenant-card__badges">
+              {% if tenant.display_unit %}<span class="unit-badge">{{ tenant.display_unit.code }}</span>{% endif %}
+              {% if tenant.trade %}<span class="trade-pill trade-pill--{{ tenant.trade|trade_tone }}">{{ tenant.trade }}</span>{% endif %}
+            </div>
+            <div class="tenant-card__body">
+              <div class="tenant-card__contact contact">
+                {% if tenant.primary_contact %}
+                  <span class="contact__name">{{ tenant.primary_contact.name }}</span>
+                  {% if tenant.primary_contact.phone %}
+                    <span class="contact__phone">
+                      <span>{{ tenant.primary_contact.phone }}</span>
+                      <span class="contact__actions">
+                        <button type="button" class="contact-action" data-copy="{{ tenant.primary_contact.phone }}"
+                                aria-label="Copy phone number">
+                          {% include 'components/icon.html' with name='copy' %}
+                        </button>
+                        <a class="contact-action" href="tel:{{ tenant.primary_contact.phone }}"
+                           aria-label="Call {{ tenant.primary_contact.name }}">
+                          {% include 'components/icon.html' with name='phone' %}
+                        </a>
+                      </span>
+                    </span>
+                  {% endif %}
+                {% else %}
+                  <span class="text-faint">No contact</span>
+                {% endif %}
+              </div>
+              <div class="tenant-card__actions">
+                <button type="button" class="btn btn--sm btn--ghost" data-drawer-trigger
+                        data-name="{{ tenant.business_name }}"
+                        data-initials="{{ tenant.business_name|initials }}"
+                        data-tone="{{ tenant.business_name|avatar_tone }}"
+                        data-trade="{{ tenant.trade|default:'-' }}"
+                        data-trade-tone="{{ tenant.trade|trade_tone }}"
+                        data-unit="{% if tenant.display_unit %}{{ tenant.display_unit.code }}{% else %}-{% endif %}"
+                        data-status="{{ tenant.get_status_display }}"
+                        data-status-tone="{{ tenant.status|status_tone }}"
+                        data-contact="{% if tenant.primary_contact %}{{ tenant.primary_contact.name }}{% else %}-{% endif %}"
+                        data-phone="{% if tenant.primary_contact %}{{ tenant.primary_contact.phone|default:'' }}{% endif %}"
+                        data-detail-url="{% url 'tenant_detail' tenant.pk %}"
+                        data-edit-url="{% url 'tenant_edit' tenant.pk %}">
+                  View
+                </button>
+                <details class="row-menu">
+                  <summary aria-label="More actions for {{ tenant.business_name }}">
+                    {% include 'components/icon.html' with name='more-horizontal' %}
+                  </summary>
+                  <div class="row-menu__panel">
+                    <a href="{% url 'tenant_detail' tenant.pk %}">
+                      {% include 'components/icon.html' with name='external-link' %} Open full record
+                    </a>
+                    <a href="{% url 'tenant_edit' tenant.pk %}">
+                      {% include 'components/icon.html' with name='edit' %} Edit tenant
+                    </a>
+                    {% if tenant.primary_contact.phone %}
+                      <a href="tel:{{ tenant.primary_contact.phone }}">
+                        {% include 'components/icon.html' with name='phone' %} Call contact
+                      </a>
+                    {% endif %}
+                  </div>
+                </details>
+              </div>
+            </div>
+          </article>
+        {% empty %}
+          <div class="table-empty">No tenants match. <a href="{% url 'tenant_create' %}">Add a tenant</a> or import a workbook.</div>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+
+  <div class="drawer" id="tenant-drawer" aria-hidden="true">
+    <div class="drawer__scrim" data-drawer-close></div>
+    <aside class="drawer__panel" role="dialog" aria-modal="true" aria-labelledby="tenant-drawer-title">
+      <header class="drawer__header">
+        <div>
+          <span class="drawer__eyebrow">Tenant profile</span>
+          <h2 class="drawer__title" id="tenant-drawer-title" data-drawer-title>Tenant</h2>
+        </div>
+        <button type="button" class="icon-button" data-drawer-close aria-label="Close details">
+          {% include 'components/icon.html' with name='x' %}
+        </button>
+      </header>
+      <div class="drawer__body">
+        <div class="drawer__identity">
+          <span class="entity-avatar entity-avatar--lg" data-drawer-avatar>-</span>
+          <div>
+            <span class="drawer__identity-name" data-drawer-name>-</span>
+            <span class="drawer__identity-meta" data-drawer-meta></span>
+          </div>
+        </div>
+        <dl class="detail-list">
+          <dt>Trade</dt><dd data-drawer-trade>-</dd>
+          <dt>Unit</dt><dd data-drawer-unit>-</dd>
+          <dt>Status</dt><dd data-drawer-status>-</dd>
+          <dt>Contact</dt><dd data-drawer-contact>-</dd>
+          <dt>Phone</dt><dd data-drawer-phone>-</dd>
+        </dl>
+      </div>
+      <footer class="drawer__footer">
+        <button type="button" class="btn" data-drawer-close>Close</button>
+        <a class="btn" href="#" data-drawer-edit>Edit</a>
+        <a class="btn btn--primary" href="#" data-drawer-open>Open record</a>
+      </footer>
+    </aside>
   </div>
 {% endblock %}
