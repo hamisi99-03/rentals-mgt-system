@@ -111,6 +111,7 @@ def test_settings_are_saved_and_audited(client, owner):
         "/settings/",
         {
             "company_name": "Mwangaza Properties",
+            "owner_display_name": "Amina Owner",
             "address": "Ngong Road",
             "phone": "+254700000000",
             "email": "office@example.com",
@@ -136,6 +137,7 @@ def test_settings_are_saved_and_audited(client, owner):
     assert Settings.load().company_name == "Mwangaza Properties"
     owner.refresh_from_db()
     assert owner.auto_lock_minutes == 20
+    assert owner.full_name == "Amina Owner"
     assert AuditLog.objects.filter(action="update", model="core.Settings").exists()
 
 
@@ -256,3 +258,4 @@ def test_idle_middleware_locks_an_old_session(client, owner):
     response = client.get("/")
     assert response.status_code == 302
     assert "locked=1" in response["Location"]
+

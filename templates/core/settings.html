@@ -28,6 +28,7 @@
         </div>
         <div class="form-grid">
           {% include 'components/field.html' with field=form.company_name %}
+          {% include 'components/field.html' with field=form.owner_display_name %}
           {% include 'components/field.html' with field=form.phone %}
           {% include 'components/field.html' with field=form.email %}
           {% include 'components/field.html' with field=form.kra_pin %}
@@ -42,13 +43,13 @@
         <div class="panel__header">
           <div>
             <h2 class="panel__title">Billing defaults</h2>
-            <p class="panel__subtitle">A fixed monthly service charge is added to every new lease. Rent is set per lease and reviewed in the lease's escalation rule.</p>
+            <p class="panel__subtitle">The service charge is optional: include it in a billing run, or add the accumulated lease-term amount from the lease page. Rent is set per lease and reviewed in its escalation rule.</p>
           </div>
         </div>
         <div class="form-grid">
           {% include 'components/field.html' with field=form.service_charge_amount %}
         </div>
-        <p class="help-text mt-sm">The service charge covers water, electricity, security and toilet at one flat amount, regardless of how much is used. It is not metered.</p>
+        <p class="help-text mt-sm">The service charge covers water, electricity, security and toilet at one flat amount, regardless of how much is used. It is not metered and is never attached automatically.</p>
       </section>
 
       <section class="panel">
@@ -139,3 +140,4 @@
     </div>
   </form>
 {% endblock %}
+

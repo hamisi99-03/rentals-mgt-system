@@ -101,7 +101,14 @@ def settings_view(request):
             minutes = form.cleaned_data["auto_lock_minutes"]
             if request.user.auto_lock_minutes != minutes:
                 request.user.auto_lock_minutes = minutes
-                request.user.save(update_fields=["auto_lock_minutes"])
+                request.user.save(update_fields=["auto_lock_minutes", "updated_at"])
+            if "owner_display_name" in request.POST:
+                display_name = (
+                    form.cleaned_data.get("owner_display_name") or ""
+                ).strip()
+                if request.user.full_name != display_name:
+                    request.user.full_name = display_name
+                    request.user.save(update_fields=["full_name", "updated_at"])
             messages.success(request, "Settings saved.")
             return redirect("settings")
         messages.error(request, "Please correct the errors below.")
@@ -303,3 +310,5 @@ def open_data_folder(request):
     else:
         messages.success(request, f"Opened {target}.")
     return redirect("help_page")
+
+

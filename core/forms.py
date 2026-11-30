@@ -26,6 +26,12 @@ def apply_widget_classes(form):
 
 
 class SettingsForm(forms.ModelForm):
+    owner_display_name = forms.CharField(
+        max_length=150,
+        required=False,
+        label="Owner display name",
+        help_text="Shown in the top bar. Defaults to the name entered during first-run setup.",
+    )
     brand_color = forms.ChoiceField(
         choices=BRAND_COLOR_CHOICES,
         required=False,
@@ -95,6 +101,7 @@ class SettingsForm(forms.ModelForm):
         )
         if user is not None:
             self.fields["auto_lock_minutes"].initial = user.auto_lock_minutes
+            self.fields["owner_display_name"].initial = user.full_name
 
     def clean_number_separator(self):
         value = self.cleaned_data.get("number_separator") or "-"
@@ -193,3 +200,4 @@ class StyledAuthenticationForm(AuthenticationForm):
         self.fields["password"].widget.attrs.update(
             {"placeholder": "Password", "autocomplete": "current-password"}
         )
+
