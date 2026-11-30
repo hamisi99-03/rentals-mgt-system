@@ -22,7 +22,7 @@
 
   <div class="stack">
     <div class="metric-grid">
-      {% include 'components/metric_card.html' with label='Bank deposit' value=payment.amount|money:app_settings.currency hint='Money received' %}
+      {% include 'components/metric_card.html' with label='Amount received' value=payment.amount|money:app_settings.currency hint='Money received' %}
       {% include 'components/metric_card.html' with label='Withholding' value=payment.withholding_amount|money:app_settings.currency hint='Tax withheld by tenant' %}
       {% include 'components/metric_card.html' with label='Total settled' value=payment.settlement_amount|money:app_settings.currency hint='Deposit plus withholding' %}
       {% include 'components/metric_card.html' with label='Credit created' value=payment.credit_amount|money:app_settings.currency hint='Carried to tenant credit' %}
@@ -86,6 +86,9 @@
             <dt>Date received</dt><dd>{{ payment.date_received|date:"d M Y" }}</dd>
             <dt>Method</dt><dd>{{ payment.get_method_display }}</dd>
             <dt>Reference</dt><dd>{{ payment.reference|default:"-" }}</dd>
+            {% for deposit in deposits %}
+              <dt>Deposit held</dt><dd>{{ deposit.amount_received|money:app_settings.currency }} &middot; {{ deposit.lease.unit.code }} &middot; {{ deposit.get_status_display }}</dd>
+            {% endfor %}
             {% if payment.method == 'cheque' %}
               <dt>Cheque</dt><dd>{{ payment.cheque_number|default:"-" }} &middot; {{ payment.cheque_bank|default:"-" }}</dd>
               <dt>Cheque status</dt><dd>{% include 'components/badge.html' with label=payment.get_cheque_status_display tone=payment.cheque_status|status_tone %}</dd>
@@ -145,3 +148,4 @@
     </div>
   </div>
 {% endblock %}
+

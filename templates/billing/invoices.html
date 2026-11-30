@@ -6,77 +6,166 @@
 {% block content %}
   <div class="page-header">
     <div>
-      <h1 class="page-title">Invoices</h1>
-      <p class="page-subtitle">Issued invoices by period and tenant. Voiding arrives with the payments phase.</p>
+      <h1 class="page-title">Billing</h1>
+      <p class="page-summary">
+        <strong>{{ counts.total }}</strong> invoice{{ counts.total|pluralize }} worth
+        <strong>{{ counts.value|money:app_settings.currency }}</strong>
+        &middot; {{ counts.overdue }} overdue &middot; updated just now.
+      </p>
     </div>
     <div class="page-actions">
-      <a class="btn" href="{% url 'billing' %}">Generate invoices</a>
       {% if period_value %}
-        <a class="btn" href="{% url 'invoice_period_pdf' %}?period={{ period_value }}" target="_blank" rel="noopener">Print all PDF</a>
+        <a class="btn" href="{% url 'invoice_period_pdf' %}?period={{ period_value }}" target="_blank" rel="noopener">{% include 'components/icon.html' with name='download' %} Print all PDF</a>
       {% endif %}
+      <a class="btn btn--primary" href="{% url 'billing' %}">Generate invoices</a>
     </div>
   </div>
 
-  <div class="stack">
-    <div class="metric-grid">
-      {% include 'components/metric_card.html' with label='Invoices' value=counts.total hint='Matching filters' %}
-      {% include 'components/metric_card.html' with label='Value' value=counts.value|money:app_settings.currency hint='Invoice totals' %}
-      {% include 'components/metric_card.html' with label='Period' value=period_value|default:'All' hint='YYYY-MM filter' %}
-    </div>
+  <div class="chip-row" aria-label="Invoice filters">
+    <a class="chip{% if not selected_payment %} is-active{% endif %}" href="{% querystring payment='' %}">All <span class="chip__count">{{ counts.total }}</span></a>
+    <a class="chip{% if selected_payment == 'unpaid' %} is-active{% endif %}" href="{% querystring payment='unpaid' %}">Unpaid <span class="chip__count">{{ counts.unpaid }}</span></a>
+    <a class="chip{% if selected_payment == 'partial' %} is-active{% endif %}" href="{% querystring payment='partial' %}">Partial <span class="chip__count">{{ counts.partial }}</span></a>
+    <a class="chip{% if selected_payment == 'overdue' %} is-active{% endif %}" href="{% querystring payment='overdue' %}">Overdue <span class="chip__count">{{ counts.overdue }}</span></a>
+    <a class="chip{% if selected_payment == 'paid' %} is-active{% endif %}" href="{% querystring payment='paid' %}">Paid <span class="chip__count">{{ counts.paid }}</span></a>
+  </div>
 
-    <section class="panel">
-      <form method="get" class="row">
-        <div class="form-field" style="min-width:240px">
+  <section data-bulk-scope data-view-scope>
+    <div class="data-card">
+      <form method="get" class="table-toolbar">
+        <div class="search-field">
           <label class="sr-only" for="invoice-search">Search invoices</label>
+          {% include 'components/icon.html' with name='search' %}
           <input class="input" id="invoice-search" type="search" name="q" value="{{ query }}" placeholder="Invoice number, tenant or unit...">
         </div>
-        <div class="form-field">
-          <label class="sr-only" for="invoice-period">Period</label>
-          <input class="input" id="invoice-period" type="month" name="period" value="{{ period_value }}">
-        </div>
-        <div class="form-field">
-          <label class="sr-only" for="invoice-status">Status</label>
-          <select class="select" id="invoice-status" name="status">
-            <option value="">All statuses</option>
+        <div class="filter-group">
+          <input class="input" id="invoice-period" type="month" name="period" value="{{ period_value }}" aria-label="Period" style="flex:0 0 160px;width:160px">
+          <select class="select" id="invoice-status" name="status" aria-label="Invoice status">
+            <option value="">All document statuses</option>
             {% for value, label in statuses %}
               <option value="{{ value }}"{% if selected_status == value %} selected{% endif %}>{{ label }}</option>
             {% endfor %}
           </select>
+          <button type="submit" class="btn">{% include 'components/icon.html' with name='filter' %} Filter</button>
         </div>
-        <button type="submit" class="btn">Filter</button>
-        <a class="btn btn--ghost" href="{% url 'invoices' %}">Clear</a>
+        <div class="segmented-toggle" role="group" aria-label="View style"
+             data-view-toggle-group data-view-key="invoices" data-default-view="table">
+          <button type="button" data-view-target="table" class="is-active" aria-pressed="true">Table</button>
+          <button type="button" data-view-target="cards" aria-pressed="false">Cards</button>
+        </div>
       </form>
-    </section>
 
-    <div class="table-wrap">
-      <table class="data-table">
-        <thead>
-          <tr><th>Invoice</th><th>Tenant</th><th>Unit</th><th>Period</th><th>Due</th><th class="is-numeric">Total</th><th class="is-numeric">Balance</th><th>Payment</th><th>Status</th><th></th></tr>
-        </thead>
-        <tbody>
-          {% for invoice in invoices %}
+      <div class="table-wrap view-panel" data-view-panel="table">
+        <table class="data-table">
+          <thead>
             <tr>
-              <td><a class="table-link" href="{% url 'invoice_detail' invoice.pk %}">{{ invoice.invoice_number }}</a></td>
-              <td>{{ invoice.tenant.business_name }}</td>
-              <td>{{ invoice.unit.code }}</td>
-              <td>{{ invoice.period_start|date:"M Y" }}</td>
-              <td class="nowrap">{{ invoice.due_date|date:"d M Y" }}</td>
-              <td class="is-numeric">{{ invoice.total|money:app_settings.currency }}</td>
-              <td class="is-numeric">{{ invoice.balance|money:app_settings.currency }}</td>
-              <td>{% include 'components/badge.html' with label=invoice.payment_status|capfirst tone=invoice.payment_status|status_tone %}</td>
-              <td>{% include 'components/badge.html' with label=invoice.get_status_display tone=invoice.status|status_tone %}</td>
-              <td class="is-numeric">
-                <div class="table-actions">
-                  <a class="btn btn--sm" href="{% url 'invoice_detail' invoice.pk %}">Open</a>
-                  <a class="btn btn--sm" href="{% url 'invoice_pdf' invoice.pk %}" target="_blank" rel="noopener">PDF</a>
-                </div>
-              </td>
+              <th class="row-check"><input class="checkbox" type="checkbox" data-bulk-all aria-label="Select all invoices"></th>
+              <th>Invoice</th>
+              <th>Tenant</th>
+              <th>Unit</th>
+              <th>Period</th>
+              <th>Due</th>
+              <th class="is-numeric">Total</th>
+              <th class="is-numeric">Balance</th>
+              <th>Rent paid</th>
+              <th>Payment</th>
+              <th>Status</th>
+              <th></th>
             </tr>
-          {% empty %}
-            <tr><td class="table-empty" colspan="10">No invoices match. <a href="{% url 'billing' %}">Generate invoices</a>.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {% for invoice in invoices %}
+              <tr data-row-href="{% url 'invoice_detail' invoice.pk %}">
+                <td class="row-check"><input class="checkbox" type="checkbox" data-bulk-check aria-label="Select invoice {{ invoice.invoice_number }}"></td>
+                <td><a class="table-link" href="{% url 'invoice_detail' invoice.pk %}">{{ invoice.invoice_number }}</a></td>
+                <td>
+                  <div class="entity">
+                    <span class="entity-avatar entity-avatar--{{ invoice.tenant.business_name|avatar_tone }}">{{ invoice.tenant.business_name|initials }}</span>
+                    <div class="entity__text">
+                      <a class="entity__name" href="{% url 'tenant_detail' invoice.tenant.pk %}">{{ invoice.tenant.business_name }}</a>
+                      <span class="entity__meta">{{ invoice.unit.code }}</span>
+                    </div>
+                  </div>
+                </td>
+                <td><span class="unit-badge">{{ invoice.unit.code }}</span></td>
+                <td class="nowrap">{{ invoice.period_start|date:"M Y" }}</td>
+                <td class="nowrap">{{ invoice.due_date|date:"d M Y" }}</td>
+                <td class="is-numeric">{{ invoice.total|money:app_settings.currency }}</td>
+                <td class="is-numeric">{{ invoice.balance|money:app_settings.currency }}</td>
+                <td>
+                  <div class="usage-cell">
+                    <div class="usage-bar{% if invoice.paid_pct >= 100 %} usage-bar--ok{% elif invoice.paid_pct > 0 %} usage-bar--warn{% else %} usage-bar--bad{% endif %}"
+                         role="progressbar" aria-valuenow="{{ invoice.paid_pct }}" aria-valuemin="0" aria-valuemax="100">
+                      <span style="width: {{ invoice.paid_pct }}%"></span>
+                    </div>
+                    <div class="usage-cell__meta"><span>{{ invoice.paid_pct }}%</span><span>{{ invoice.amount_paid|money:app_settings.currency }}</span></div>
+                  </div>
+                </td>
+                <td><span class="status status--{{ invoice.payment_status|status_tone }}">{{ invoice.payment_status|capfirst }}</span></td>
+                <td><span class="status status--{{ invoice.status|status_tone }}">{{ invoice.get_status_display }}</span></td>
+                <td class="is-numeric">
+                  <div class="table-actions">
+                    <a class="btn btn--sm" href="{% url 'invoice_detail' invoice.pk %}">Open</a>
+                    <a class="btn btn--sm" href="{% url 'invoice_pdf' invoice.pk %}" target="_blank" rel="noopener">PDF</a>
+                  </div>
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td class="table-empty" colspan="12">No invoices match. <a href="{% url 'billing' %}">Generate invoices</a>.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="record-grid view-panel" data-view-panel="cards" hidden style="padding:16px">
+        {% for invoice in invoices %}
+          <article class="record-card">
+            <input class="checkbox record-card__check" type="checkbox" data-bulk-check aria-label="Select invoice {{ invoice.invoice_number }}">
+            <details class="row-menu">
+              <summary aria-label="More actions for {{ invoice.invoice_number }}">
+                {% include 'components/icon.html' with name='more-horizontal' %}
+              </summary>
+              <div class="row-menu__panel">
+                <a href="{% url 'invoice_detail' invoice.pk %}">{% include 'components/icon.html' with name='external-link' %} Open invoice</a>
+                <a href="{% url 'invoice_pdf' invoice.pk %}" target="_blank" rel="noopener">{% include 'components/icon.html' with name='download' %} Download PDF</a>
+              </div>
+            </details>
+            <div class="record-card__head">
+              <span class="entity-avatar entity-avatar--{{ invoice.tenant.business_name|avatar_tone }}">{{ invoice.tenant.business_name|initials }}</span>
+              <div class="record-card__title-wrap">
+                <a class="record-card__title" href="{% url 'invoice_detail' invoice.pk %}">{{ invoice.invoice_number }}</a>
+                <span class="record-card__meta">{{ invoice.tenant.business_name }} &middot; {{ invoice.unit.code }}</span>
+              </div>
+            </div>
+            <div class="record-card__badges">
+              <span class="unit-badge">{{ invoice.period_start|date:"M Y" }}</span>
+              <span class="status status--{{ invoice.payment_status|status_tone }}">{{ invoice.payment_status|capfirst }}</span>
+            </div>
+            <div class="record-card__pairs">
+              <div class="record-card__pair"><span>Total</span><strong>{{ invoice.total|money:app_settings.currency }}</strong></div>
+              <div class="record-card__pair"><span>Balance</span><strong>{{ invoice.balance|money:app_settings.currency }}</strong></div>
+            </div>
+            <div class="usage-bar{% if invoice.paid_pct >= 100 %} usage-bar--ok{% elif invoice.paid_pct > 0 %} usage-bar--warn{% else %} usage-bar--bad{% endif %}">
+              <span style="width: {{ invoice.paid_pct }}%"></span>
+            </div>
+            <div class="record-card__foot">
+              <span class="text-faint" style="font-size:11.5px">Due {{ invoice.due_date|date:"d M Y" }}</span>
+              <span class="text-faint" style="font-size:11.5px">{{ invoice.paid_pct }}% paid</span>
+            </div>
+          </article>
+        {% empty %}
+          <div class="empty-state" style="grid-column:1/-1">No invoices match.</div>
+        {% endfor %}
+      </div>
     </div>
-  </div>
+
+    <div class="bulk-bar" data-bulk-bar role="region" aria-label="Bulk actions">
+      <span class="bulk-bar__count"><span data-bulk-count>0</span> selected</span>
+      <div class="bulk-bar__actions">
+        <a class="btn btn--sm" href="{% url 'overdue_reminders' %}">{% include 'components/icon.html' with name='send' %} Send reminder list</a>
+        <a class="btn btn--sm" href="{% querystring export='1' %}">{% include 'components/icon.html' with name='download' %} Export</a>
+        <button type="button" class="btn btn--sm btn--ghost" data-bulk-clear>Clear</button>
+      </div>
+    </div>
+  </section>
 {% endblock %}
+

@@ -35,6 +35,40 @@
       {% include 'components/metric_card.html' with label='Next escalation' value=lease.next_escalation_date|date:"d M Y"|default:"None" hint=lease.get_escalation_type_display %}
     </div>
 
+    <section class="panel">
+      <div class="panel__header">
+        <div>
+          <h2 class="panel__title">Service charge for this term</h2>
+          <p class="panel__subtitle">
+            No service charge is added automatically. This is the accumulated amount for the lease term;
+            add it when you want it billed.
+          </p>
+        </div>
+        <div class="page-actions">
+          {% if has_service_charge %}
+            <span class="status status--ok">Already on this lease</span>
+            <a class="btn btn--sm" href="{% url 'lease_charges' lease.pk %}">View charges</a>
+          {% else %}
+            <a class="btn btn--primary btn--sm" href="{% url 'lease_charges' lease.pk %}?service_charge=1">Add service charge</a>
+          {% endif %}
+        </div>
+      </div>
+      <div class="metric-strip">
+        <div>
+          <span class="metric-strip__label">Months</span>
+          <span class="metric-strip__value">{{ service_charge_months }}</span>
+        </div>
+        <div>
+          <span class="metric-strip__label">Monthly rate</span>
+          <span class="metric-strip__value">{{ service_charge_rate|money:app_settings.currency }}</span>
+        </div>
+        <div>
+          <span class="metric-strip__label">Accumulated</span>
+          <span class="metric-strip__value">{{ service_charge_total|money:app_settings.currency }}</span>
+        </div>
+      </div>
+    </section>
+
     <div class="split-grid">
       <section class="panel">
         <div class="panel__header">
@@ -168,3 +202,5 @@
     </form>
   </dialog>
 {% endblock %}
+
+

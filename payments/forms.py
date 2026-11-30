@@ -20,7 +20,7 @@ class PaymentForm(forms.Form):
         choices=Payment.ENTRY_METHOD_CHOICES,
         initial=Payment.METHOD_BANK,
         label="Method",
-        help_text="Rent is recognised only when the money is deposited in the bank account.",
+        help_text="Record M-Pesa or bank deposits. Rent is recognised when money reaches the account.",
     )
     amount = forms.DecimalField(
         max_digits=12, decimal_places=2, min_value=Decimal("0"), required=False
@@ -28,6 +28,17 @@ class PaymentForm(forms.Form):
     reference = forms.CharField(required=False, max_length=100)
     cheque_number = forms.CharField(required=False, max_length=50)
     cheque_bank = forms.CharField(required=False, max_length=100)
+    deposit_paid = forms.BooleanField(
+        label="Deposit paid with this first payment", required=False
+    )
+    deposit_amount = forms.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        min_value=Decimal("0"),
+        required=False,
+        label="Deposit amount",
+        help_text="Held as a tenant liability, never counted as rent income.",
+    )
     has_withholding = forms.BooleanField(
         label="Tenant withheld tax", required=False
     )
@@ -46,6 +57,9 @@ class PaymentForm(forms.Form):
         self.fields["withholding_amount"].widget.attrs.update(
             {"step": "0.01", "min": "0"}
         )
+        self.fields["deposit_amount"].widget.attrs.update(
+            {"step": "0.01", "min": "0"}
+        )
 
     def clean(self):
         cleaned = super().clean()
@@ -62,6 +76,15 @@ class PaymentForm(forms.Form):
             raise forms.ValidationError(
                 {"withholding_amount": "Enter the withheld amount."}
             )
+        if cleaned.get("deposit_paid"):
+            deposit = cleaned.get("deposit_amount") or Decimal("0.00")
+            if deposit <= 0:
+                self.add_error(
+                    "deposit_amount",
+                    "Enter the deposit amount received.",
+                )
+        else:
+            cleaned["deposit_amount"] = Decimal("0.00")
         return cleaned
 
 

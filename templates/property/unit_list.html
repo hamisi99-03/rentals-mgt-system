@@ -7,82 +7,67 @@
   <div class="page-header">
     <div>
       <h1 class="page-title">Units</h1>
-      <p class="page-subtitle">Shop units by floor with live occupancy. {{ counts.total }} shown.</p>
+      <p class="page-summary">
+        <strong>{{ counts.occupied }}</strong> occupied of <strong>{{ counts.total }}</strong> unit{{ counts.total|pluralize }},
+        {{ counts.vacant }} vacant and {{ counts.reserved }} reserved, updated just now.
+      </p>
     </div>
     <div class="page-actions">
-      <a class="btn" href="{% url 'buildings' %}">{% include 'components/icon.html' with name='units' %} Buildings &amp; floors</a>
+      <a class="btn" href="{% url 'buildings' %}">{% include 'components/icon.html' with name='units' %} Buildings</a>
       <a class="btn" href="{% url 'prospects' %}">{% include 'components/icon.html' with name='tenants' %} Prospects</a>
-      <a class="btn" href="{% url 'import_data' %}">{% include 'components/icon.html' with name='database' %} Import</a>
-      <a class="btn btn--primary" href="{% url 'unit_create' %}">{% include 'components/icon.html' with name='plus' %} Unit</a>
+      <a class="btn btn--primary" href="{% url 'unit_create' %}">{% include 'components/icon.html' with name='plus' %} Add unit</a>
     </div>
   </div>
 
-  <div class="stack">
-    <div class="metric-grid">
-      {% include 'components/metric_card.html' with label='Units' value=counts.total hint='Matching filters' %}
-      {% include 'components/metric_card.html' with label='Occupied' value=counts.occupied hint='With an active lease' %}
-      {% include 'components/metric_card.html' with label='Vacant' value=counts.vacant hint='Ready to let' %}
-      {% include 'components/metric_card.html' with label='Reserved' value=counts.reserved hint='Held for a prospect' %}
-    </div>
+  <div class="chip-row" aria-label="Unit filters">
+    <a class="chip{% if not selected_status %} is-active{% endif %}" href="{% querystring status='' %}">All <span class="chip__count">{{ counts.total }}</span></a>
+    <a class="chip{% if selected_status == 'occupied' %} is-active{% endif %}" href="{% querystring status='occupied' %}">Occupied <span class="chip__count">{{ counts.occupied }}</span></a>
+    <a class="chip{% if selected_status == 'vacant' %} is-active{% endif %}" href="{% querystring status='vacant' %}">Vacant <span class="chip__count">{{ counts.vacant }}</span></a>
+    <a class="chip{% if selected_status == 'reserved' %} is-active{% endif %}" href="{% querystring status='reserved' %}">Reserved <span class="chip__count">{{ counts.reserved }}</span></a>
+  </div>
 
-    <section class="panel">
-      <form method="get" class="row row--between">
-        {% if view_mode == 'grid' %}<input type="hidden" name="view" value="grid">{% endif %}
-        <div class="row">
-          <div class="form-field" style="min-width:220px">
-            <label class="sr-only" for="unit-search">Search units</label>
-            <input class="input" id="unit-search" type="search" name="q" value="{{ query }}" placeholder="Search unit, tenant or notes...">
-          </div>
-          <div class="form-field">
-            <label class="sr-only" for="unit-building">Building</label>
-            <select class="select" id="unit-building" name="building">
-              <option value="">All buildings</option>
-              {% for building in buildings %}
-                <option value="{{ building.pk }}"{% if selected_building == building.pk|stringformat:"s" %} selected{% endif %}>{{ building.name }}</option>
-              {% endfor %}
-            </select>
-          </div>
-          <div class="form-field">
-            <label class="sr-only" for="unit-floor">Floor</label>
-            <select class="select" id="unit-floor" name="floor">
-              <option value="">All floors</option>
-              {% for floor in floors %}
-                <option value="{{ floor.pk }}"{% if selected_floor == floor.pk|stringformat:"s" %} selected{% endif %}>{{ floor.building.name }} &middot; {{ floor.name }}</option>
-              {% endfor %}
-            </select>
-          </div>
-          <div class="form-field">
-            <label class="sr-only" for="unit-status">Status</label>
-            <select class="select" id="unit-status" name="status">
-              <option value="">All statuses</option>
-              {% for value, label in statuses %}
-                <option value="{{ value }}"{% if selected_status == value %} selected{% endif %}>{{ label }}</option>
-              {% endfor %}
-            </select>
-          </div>
-          <label class="checkbox-row text-faint" style="font-size:var(--font-size-sm)">
-            <input class="checkbox" type="checkbox" name="include_inactive" value="1"{% if include_inactive %} checked{% endif %}>
-            Include archived
-          </label>
+  <section data-bulk-scope data-view-scope>
+    <div class="data-card">
+      <form method="get" class="table-toolbar">
+        <div class="search-field">
+          <label class="sr-only" for="unit-search">Search units</label>
+          {% include 'components/icon.html' with name='search' %}
+          <input class="input" id="unit-search" type="search" name="q" value="{{ query }}" placeholder="Search unit, tenant or notes...">
         </div>
-        <div class="row">
-          <button type="submit" class="btn">Apply</button>
-          <a class="btn btn--ghost" href="{% url 'units' %}">Clear</a>
-          <span class="text-faint">&middot;</span>
-          {% if view_mode == 'table' %}
-            <a class="btn btn--sm" href="{% querystring view='grid' %}">Floor grid</a>
-          {% else %}
-            <a class="btn btn--sm" href="{% querystring view='table' %}">Table</a>
-          {% endif %}
+        <div class="filter-group">
+          <select class="select" id="unit-building" name="building" aria-label="Building">
+            <option value="">All buildings</option>
+            {% for building in buildings %}
+              <option value="{{ building.pk }}"{% if selected_building == building.pk|stringformat:"s" %} selected{% endif %}>{{ building.name }}</option>
+            {% endfor %}
+          </select>
+          <select class="select" id="unit-floor" name="floor" aria-label="Floor">
+            <option value="">All floors</option>
+            {% for floor in floors %}
+              <option value="{{ floor.pk }}"{% if selected_floor == floor.pk|stringformat:"s" %} selected{% endif %}>{{ floor.building.name }} &middot; {{ floor.name }}</option>
+            {% endfor %}
+          </select>
+          <select class="select" id="unit-status" name="status" aria-label="Status">
+            <option value="">All statuses</option>
+            {% for value, label in statuses %}
+              <option value="{{ value }}"{% if selected_status == value %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+          <button type="submit" class="btn">{% include 'components/icon.html' with name='filter' %} Filter</button>
+        </div>
+        <div class="segmented-toggle" role="group" aria-label="View style"
+             data-view-toggle-group data-view-key="units" data-default-view="{{ view_mode }}">
+          <button type="button" data-view-target="table"{% if view_mode == 'table' %} class="is-active" aria-pressed="true"{% else %} aria-pressed="false"{% endif %}>Table</button>
+          <button type="button" data-view-target="cards"{% if view_mode == 'cards' %} class="is-active" aria-pressed="true"{% else %} aria-pressed="false"{% endif %}>Cards</button>
+          <button type="button" data-view-target="grid"{% if view_mode == 'grid' %} class="is-active" aria-pressed="true"{% else %} aria-pressed="false"{% endif %}>Grid</button>
         </div>
       </form>
-    </section>
 
-    {% if view_mode == 'table' %}
-      <div class="table-wrap">
+      <div class="table-wrap view-panel" data-view-panel="table"{% if view_mode != 'table' %} hidden{% endif %}>
         <table class="data-table">
           <thead>
             <tr>
+              <th class="row-check"><input class="checkbox" type="checkbox" data-bulk-all aria-label="Select all units"></th>
               <th>Unit</th>
               <th>Floor</th>
               <th class="is-numeric">Size</th>
@@ -93,47 +78,101 @@
           </thead>
           <tbody>
             {% for unit in units %}
-              <tr>
+              <tr data-row-href="{% url 'unit_detail' unit.pk %}">
+                <td class="row-check"><input class="checkbox" type="checkbox" data-bulk-check aria-label="Select unit {{ unit.code }}"></td>
                 <td><a class="table-link" href="{% url 'unit_detail' unit.pk %}">{{ unit.code }}</a>{% if not unit.is_active %} <span class="badge badge--plain">Archived</span>{% endif %}</td>
                 <td>{{ unit.floor.building.name }} &middot; {{ unit.floor.name }}</td>
                 <td class="is-numeric">{{ unit.size_sqm|floatformat:2 }} m&sup2;</td>
                 <td>{% if unit.current_lease %}<a class="table-link" href="{% url 'tenant_detail' unit.current_lease.tenant.pk %}">{{ unit.current_lease.tenant.business_name }}</a>{% else %}<span class="text-faint">-</span>{% endif %}</td>
                 <td class="is-numeric">{{ unit.base_rent|money:app_settings.currency }}</td>
-                <td>{% include 'components/badge.html' with label=unit.get_status_display tone=unit.status|status_tone %}</td>
+                <td><span class="status status--{{ unit.status|status_tone }}">{{ unit.get_status_display }}</span></td>
               </tr>
             {% empty %}
-              <tr><td class="table-empty" colspan="6">No units match these filters. <a href="{% url 'unit_create' %}">Create a unit</a> or import a workbook.</td></tr>
+              <tr><td class="table-empty" colspan="7">No units match these filters. <a href="{% url 'unit_create' %}">Create a unit</a> or import a workbook.</td></tr>
             {% endfor %}
           </tbody>
         </table>
       </div>
-    {% else %}
-      {% if floor_groups %}
-        <div class="stack">
-          {% for group in floor_groups %}
-            <section class="floor-block">
-              <div class="floor-block__head">
-                <h2 class="floor-block__name">{{ group.floor.name }}</h2>
-                <span class="floor-block__sub">{{ group.floor.building.name }} &middot; {{ group.units|length }} unit{{ group.units|length|pluralize }}</span>
+
+      <div class="record-grid view-panel" data-view-panel="cards" hidden style="padding:16px">
+        {% for unit in units %}
+          <article class="record-card">
+            <input class="checkbox record-card__check" type="checkbox" data-bulk-check aria-label="Select unit {{ unit.code }}">
+            <details class="row-menu">
+              <summary aria-label="More actions for unit {{ unit.code }}">
+                {% include 'components/icon.html' with name='more-horizontal' %}
+              </summary>
+              <div class="row-menu__panel">
+                <a href="{% url 'unit_detail' unit.pk %}">{% include 'components/icon.html' with name='external-link' %} Open unit</a>
+                <a href="{% url 'unit_edit' unit.pk %}">{% include 'components/icon.html' with name='edit' %} Edit unit</a>
               </div>
-              <div class="unit-tiles">
-                {% for unit in group.units %}
-                  <a class="unit-tile unit-tile--{{ unit.status }}" href="{% url 'unit_detail' unit.pk %}">
-                    <span class="unit-tile__code">{{ unit.code }}</span>
-                    <span class="unit-tile__tenant">{% if unit.current_lease %}{{ unit.current_lease.tenant.business_name }}{% else %}{{ unit.get_status_display }}{% endif %}</span>
-                    <span class="unit-tile__rent">{{ unit.base_rent|money:app_settings.currency }}</span>
-                  </a>
-                {% endfor %}
+            </details>
+            <div class="record-card__head">
+              {% if unit.current_lease %}
+                <span class="entity-avatar entity-avatar--{{ unit.current_lease.tenant.business_name|avatar_tone }}">{{ unit.current_lease.tenant.business_name|initials }}</span>
+              {% else %}
+                <span class="entity-avatar entity-avatar--slate">{{ unit.code|initials }}</span>
+              {% endif %}
+              <div class="record-card__title-wrap">
+                <a class="record-card__title" href="{% url 'unit_detail' unit.pk %}">Unit {{ unit.code }}</a>
+                <span class="record-card__meta">{% if unit.current_lease %}{{ unit.current_lease.tenant.business_name }}{% else %}{{ unit.get_status_display }}{% endif %}</span>
               </div>
-            </section>
-          {% endfor %}
-        </div>
-      {% else %}
-        <div class="stack">
-          {% url 'unit_create' as unit_create_url %}
-          {% include 'components/empty_state.html' with icon='units' title='No units yet' text='Create your building, floors and units, or import the Excel template.' action_url=unit_create_url action_label='Create a unit' %}
-        </div>
-      {% endif %}
-    {% endif %}
-  </div>
+            </div>
+            <div class="record-card__badges">
+              <span class="status status--{{ unit.status|status_tone }}">{{ unit.get_status_display }}</span>
+              <span class="text-faint" style="font-size:11.5px">{{ unit.floor.building.name }} &middot; {{ unit.floor.name }}</span>
+            </div>
+            <div class="record-card__pairs">
+              <div class="record-card__pair"><span>Size</span><strong>{{ unit.size_sqm|floatformat:2 }} m&sup2;</strong></div>
+              <div class="record-card__pair"><span>Rent</span><strong>{{ unit.base_rent|money:app_settings.currency }}</strong></div>
+            </div>
+            <div class="usage-bar{% if unit.status == 'occupied' %} usage-bar--ok{% elif unit.status == 'reserved' %} usage-bar--warn{% endif %}">
+              <span style="width: {% if unit.status == 'occupied' %}100{% elif unit.status == 'reserved' %}55{% else %}8{% endif %}%"></span>
+            </div>
+          </article>
+        {% empty %}
+          <div class="empty-state" style="grid-column:1/-1">No units match these filters.</div>
+        {% endfor %}
+      </div>
+
+      <div class="view-panel" data-view-panel="grid" {% if view_mode != 'grid' %}hidden{% endif %}>
+        {% if floor_groups %}
+          <div class="stack" style="padding:16px">
+            {% for group in floor_groups %}
+              <section class="floor-block">
+                <div class="floor-block__head">
+                  <h2 class="floor-block__name">{{ group.floor.name }}</h2>
+                  <span class="floor-block__sub">{{ group.floor.building.name }} &middot; {{ group.units|length }} unit{{ group.units|length|pluralize }}</span>
+                </div>
+                <div class="unit-tiles">
+                  {% for unit in group.units %}
+                    <a class="unit-tile unit-tile--{{ unit.status }}" href="{% url 'unit_detail' unit.pk %}">
+                      <span class="unit-tile__code">{{ unit.code }}</span>
+                      <span class="unit-tile__tenant">{% if unit.current_lease %}{{ unit.current_lease.tenant.business_name }}{% else %}{{ unit.get_status_display }}{% endif %}</span>
+                      <span class="unit-tile__rent">{{ unit.base_rent|money:app_settings.currency }}</span>
+                    </a>
+                  {% endfor %}
+                </div>
+              </section>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div style="padding:16px">
+            {% url 'unit_create' as unit_create_url %}
+            {% include 'components/empty_state.html' with icon='units' title='No units yet' text='Create your building, floors and units, or import the Excel template.' action_url=unit_create_url action_label='Create a unit' %}
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="bulk-bar" data-bulk-bar role="region" aria-label="Bulk actions">
+      <span class="bulk-bar__count"><span data-bulk-count>0</span> selected</span>
+      <div class="bulk-bar__actions">
+        <a class="btn btn--sm" href="{% querystring view='grid' %}">{% include 'components/icon.html' with name='units' %} Floor grid</a>
+        <a class="btn btn--sm" href="{% querystring export='1' %}">{% include 'components/icon.html' with name='download' %} Export</a>
+        <button type="button" class="btn btn--sm btn--ghost" data-bulk-clear>Clear</button>
+      </div>
+    </div>
+  </section>
 {% endblock %}
+

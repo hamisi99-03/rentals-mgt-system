@@ -10,10 +10,11 @@ from django.utils import timezone
 
 from billing.models import Invoice, InvoiceLine, with_balances
 from billing.services import add_months
-from core.models import Settings
+from core.audit_descriptions import describe_entry
+from core.models import AuditLog, Settings
 from operations.models import Expense, MaintenanceRequest
 from payments.models import Payment
-from property.models import Lease, Unit
+from property.models import Lease, Tenant, Unit
 
 MONEY = Decimal("0.01")
 AGE_BUCKETS = ["0-30", "31-60", "61-90", "90+"]
@@ -380,12 +381,126 @@ def dashboard_summary(today=None):
 
     buckets = arrears_buckets(today)
 
+    previous_start = add_months(current_start, -1)
+    previous_end = month_end(previous_start)
+    previous_collected = collected_between(previous_start, previous_end)
+    collected = collected_between(current_start, current_end)
+    if previous_collected:
+        collected_change = (
+            (collected - previous_collected) / previous_collected * Decimal("100")
+        )
+    else:
+        collected_change = None
+
+    rent_due = billed_between(current_start, current_end)
+    collection_rate = (
+        (collected / rent_due * Decimal("100")) if rent_due else Decimal("0.00")
+    )
+
+    latest_payers = []
+    seen_tenants = set()
+    total_payers = 0
+    payments = (
+        Payment.objects.filter(
+            status=Payment.STATUS_POSTED,
+            date_received__gte=current_start,
+            date_received__lte=current_end,
+        )
+        .select_related("tenant")
+        .order_by("-date_received", "-id")
+    )
+    for payment in payments:
+        if payment.tenant_id in seen_tenants:
+            continue
+        seen_tenants.add(payment.tenant_id)
+        total_payers += 1
+        if len(latest_payers) < 5:
+            latest_payers.append(
+                {
+                    "name": payment.tenant.business_name,
+                    "unit": payment.tenant.primary_unit,
+                    "amount": payment.settlement_amount,
+                }
+            )
+
+    status_counts = [
+        ("Occupied", units.filter(status=Unit.STATUS_OCCUPIED).count(), "1"),
+        ("Vacant", units.filter(status=Unit.STATUS_VACANT).count(), "2"),
+        ("Reserved", units.filter(status=Unit.STATUS_RESERVED).count(), "3"),
+    ]
+    max_status = max((count for _, count, _ in status_counts), default=0) or 1
+    units_by_status = [
+        {
+            "label": label,
+            "count": count,
+            "tone": tone,
+            "size": round(78 + (count / max_status) * 72),
+        }
+        for label, count, tone in status_counts
+    ]
+
+    due_soon_invoices = with_balances(
+        Invoice.objects.filter(
+            status=Invoice.STATUS_ISSUED,
+            due_date__gte=today,
+            due_date__lte=today + timedelta(days=7),
+        )
+    )
+    due_soon_amount = sum(
+        (invoice.balance for invoice in due_soon_invoices if invoice.balance > 0),
+        Decimal("0.00"),
+    )
+    due_soon_count = len(
+        [invoice for invoice in due_soon_invoices if invoice.balance > 0]
+    )
+
+    recent_activity = list(
+        AuditLog.objects.select_related("user").order_by("-timestamp", "-id")[:6]
+    )
+    for entry in recent_activity:
+        entry.sentence = describe_entry(entry, settings_obj.currency)
+
+    has_money_data = any(
+        (row["income"] or 0) or (row["expenses"] or 0) for row in months
+    )
+    has_tenants_leases = Tenant.objects.exists() and Lease.objects.exists()
+    has_payments = Payment.objects.filter(status=Payment.STATUS_POSTED).exists()
+    setup_steps = [
+        {
+            "key": "units",
+            "label": "Add your first units",
+            "meta": "Create units or import the Excel template.",
+            "done": total_units > 0,
+            "url_name": "unit_create",
+        },
+        {
+            "key": "tenants",
+            "label": "Add tenants and leases",
+            "meta": "Register each business and assign its shop.",
+            "done": has_tenants_leases,
+            "url_name": "tenant_create",
+        },
+        {
+            "key": "payments",
+            "label": "Record the first payment",
+            "meta": "See collections and arrears start updating.",
+            "done": has_payments,
+            "url_name": "payment_new",
+        },
+    ]
+    setup_done = sum(1 for step in setup_steps if step["done"])
+
     return {
-        "rent_due": billed_between(current_start, current_end),
-        "collected": collected_between(current_start, current_end),
+        "rent_due": rent_due,
+        "collected": collected,
+        "previous_collected": previous_collected,
+        "collected_change": money(abs(collected_change)) if collected_change is not None else None,
+        "collected_change_up": collected_change is None or collected_change >= 0,
+        "collection_rate": money(collection_rate),
         "arrears": money(arrears),
         "occupied": occupied_units,
         "total_units": total_units,
+        "tenant_count": Tenant.objects.count(),
         "occupied_label": f"{occupied_units} / {total_units}",
         "overdue_tenants": overdue_tenant_count,
         "leases_ending": leases_ending,
@@ -394,4 +509,22 @@ def dashboard_summary(today=None):
         "months": months,
         "buckets": buckets,
         "renewal_days": renewal_days,
+        "latest_payers": latest_payers,
+        "latest_overflow": max(total_payers - len(latest_payers), 0),
+        "total_payers": total_payers,
+        "units_by_status": units_by_status,
+        "due_soon_count": due_soon_count,
+        "due_soon_amount": money(due_soon_amount),
+        "recent_activity": recent_activity,
+        "has_money_data": has_money_data,
+        "setup_steps": setup_steps,
+        "setup_done": setup_done,
+        "setup_total": len(setup_steps),
+        "show_get_started": not all(step["done"] for step in setup_steps),
     }
+
+
+
+
+
+

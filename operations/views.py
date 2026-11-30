@@ -369,10 +369,20 @@ def maintenance(request):
     queryset = MaintenanceRequest.objects.select_related("unit", "tenant")
     status = request.GET.get("status", "").strip()
     priority = request.GET.get("priority", "").strip()
+    query = request.GET.get("q", "").strip()
     if status in dict(MaintenanceRequest.STATUS_CHOICES):
         queryset = queryset.filter(status=status)
     if priority in dict(MaintenanceRequest.PRIORITY_CHOICES):
         queryset = queryset.filter(priority=priority)
+    if query:
+        from django.db.models import Q
+
+        queryset = queryset.filter(
+            Q(title__icontains=query)
+            | Q(description__icontains=query)
+            | Q(unit__code__icontains=query)
+            | Q(tenant__business_name__icontains=query)
+        )
     rows = list(queryset)
     return render(
         request,
@@ -383,6 +393,7 @@ def maintenance(request):
             "priorities": MaintenanceRequest.PRIORITY_CHOICES,
             "selected_status": status,
             "selected_priority": priority,
+            "query": query,
             "counts": {
                 "total": len(rows),
                 "open": sum(1 for row in rows if row.status != "done"),
@@ -608,3 +619,4 @@ def expense_category_toggle(request, pk):
     category.save(update_fields=["is_active", "updated_at"])
     messages.success(request, "Expense category updated.")
     return redirect("expense_categories")
+

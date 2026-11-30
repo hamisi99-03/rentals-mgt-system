@@ -15,7 +15,7 @@
   function readTheme() {
     return {
       mode: root.dataset.themeMode || root.dataset.mode || "system",
-      palette: root.dataset.palette || "ocean",
+      palette: root.dataset.palette || "midnight",
       density: root.dataset.density || "comfortable",
       textSize: root.dataset.textSize || "medium"
     };
@@ -156,3 +156,4 @@
     initAppearance();
   }
 })();
+

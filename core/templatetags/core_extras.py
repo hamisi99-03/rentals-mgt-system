@@ -3,6 +3,8 @@
 from decimal import Decimal, InvalidOperation
 
 from django import template
+from django.utils import timezone
+from django.utils.timesince import timesince
 
 register = template.Library()
 
@@ -114,6 +116,15 @@ def audit_summary(changes):
     if before:
         return "removed: " + ", ".join(sorted(before))
     return ", ".join(f"{key}={value}" for key, value in changes.items())
+
+
+@register.filter
+def time_ago(value):
+    if not value:
+        return ""
+    if (timezone.now() - value).total_seconds() < 60:
+        return "just now"
+    return f"{timesince(value)} ago"
 
 
 @register.filter

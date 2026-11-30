@@ -7,59 +7,130 @@
   <div class="page-header">
     <div>
       <h1 class="page-title">Expenses</h1>
-      <p class="page-subtitle">Spending by category with receipts.</p>
+      <p class="page-summary">
+        <strong>{{ counts.total }}</strong> expense{{ counts.total|pluralize }} totalling
+        <strong>{{ counts.value|money:app_settings.currency }}</strong>, updated just now.
+      </p>
     </div>
     <div class="page-actions">
       <a class="btn" href="{% url 'expense_categories' %}">Categories</a>
-      <a class="btn btn--primary" href="{% url 'expense_create' %}">{% include 'components/icon.html' with name='plus' %} Expense</a>
+      <a class="btn btn--primary" href="{% url 'expense_create' %}">{% include 'components/icon.html' with name='plus' %} Add expense</a>
     </div>
   </div>
 
-  <div class="stack">
-    <div class="metric-grid">
-      {% include 'components/metric_card.html' with label='Expenses' value=counts.total hint='Matching filters' %}
-      {% include 'components/metric_card.html' with label='Value' value=counts.value|money:app_settings.currency hint='Total recorded' %}
-    </div>
+  <div class="chip-row" aria-label="Expense filters">
+    <a class="chip{% if not selected_category %} is-active{% endif %}" href="{% querystring category='' %}">All <span class="chip__count">{{ counts.total }}</span></a>
+    {% for category in categories %}
+      <a class="chip{% if selected_category == category.pk|stringformat:'s' %} is-active{% endif %}" href="{% querystring category=category.pk %}">{{ category.name }}</a>
+    {% endfor %}
+  </div>
 
-    <section class="panel">
-      <form method="get" class="row">
-        <div class="form-field" style="min-width:220px">
+  <section data-bulk-scope data-view-scope>
+    <div class="data-card">
+      <form method="get" class="table-toolbar">
+        <div class="search-field">
           <label class="sr-only" for="expense-search">Search expenses</label>
+          {% include 'components/icon.html' with name='search' %}
           <input class="input" id="expense-search" type="search" name="q" value="{{ query }}" placeholder="Payee, description or reference...">
         </div>
-        <div class="form-field">
-          <label class="sr-only" for="expense-category">Category</label>
-          <select class="select" id="expense-category" name="category">
+        <div class="filter-group">
+          <select class="select" id="expense-category" name="category" aria-label="Category">
             <option value="">All categories</option>
             {% for category in categories %}
               <option value="{{ category.pk }}"{% if selected_category == category.pk|stringformat:"s" %} selected{% endif %}>{{ category.name }}</option>
             {% endfor %}
           </select>
+          <button type="submit" class="btn">{% include 'components/icon.html' with name='filter' %} Filter</button>
         </div>
-        <button type="submit" class="btn">Filter</button>
-        {% if query or selected_category %}<a class="btn btn--ghost" href="{% url 'expenses' %}">Clear</a>{% endif %}
+        <div class="segmented-toggle" role="group" aria-label="View style"
+             data-view-toggle-group data-view-key="expenses" data-default-view="table">
+          <button type="button" data-view-target="table" class="is-active" aria-pressed="true">Table</button>
+          <button type="button" data-view-target="cards" aria-pressed="false">Cards</button>
+        </div>
       </form>
-    </section>
 
-    <div class="table-wrap">
-      <table class="data-table">
-        <thead><tr><th>Date</th><th>Category</th><th>Payee</th><th>Description</th><th>Method</th><th class="is-numeric">Amount</th><th></th></tr></thead>
-        <tbody>
-          {% for expense in expenses %}
+      <div class="table-wrap view-panel" data-view-panel="table">
+        <table class="data-table">
+          <thead>
             <tr>
-              <td class="nowrap">{{ expense.expense_date|date:"d M Y" }}</td>
-              <td>{{ expense.category.name }}</td>
-              <td>{{ expense.payee }}</td>
-              <td><a class="table-link" href="{% url 'expense_detail' expense.pk %}">{{ expense.description|default:"-"|truncatechars:50 }}</a></td>
-              <td>{{ expense.get_payment_method_display|default:"-" }}</td>
-              <td class="is-numeric">{{ expense.amount|money:app_settings.currency }}</td>
-              <td class="is-numeric"><a class="btn btn--sm" href="{% url 'expense_detail' expense.pk %}">Open</a></td>
+              <th class="row-check"><input class="checkbox" type="checkbox" data-bulk-all aria-label="Select all expenses"></th>
+              <th>Expense</th>
+              <th>Category</th>
+              <th>Payee</th>
+              <th>Method</th>
+              <th>Date</th>
+              <th class="is-numeric">Amount</th>
+              <th></th>
             </tr>
-          {% empty %}
-            <tr><td class="table-empty" colspan="7">No expenses match.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {% for expense in expenses %}
+              <tr data-row-href="{% url 'expense_detail' expense.pk %}">
+                <td class="row-check"><input class="checkbox" type="checkbox" data-bulk-check aria-label="Select expense {{ expense.description }}"></td>
+                <td>
+                  <div class="entity">
+                    <span class="entity-avatar entity-avatar--rose">{{ expense.payee|initials }}</span>
+                    <div class="entity__text">
+                      <a class="entity__name" href="{% url 'expense_detail' expense.pk %}">{{ expense.description|default:"Expense"|truncatechars:42 }}</a>
+                      <span class="entity__meta">{{ expense.reference|default:expense.get_payment_method_display }}</span>
+                    </div>
+                  </div>
+                </td>
+                <td><span class="trade-pill trade-pill--slate">{{ expense.category.name }}</span></td>
+                <td>{{ expense.payee }}</td>
+                <td>{{ expense.get_payment_method_display|default:"-" }}</td>
+                <td class="nowrap">{{ expense.expense_date|date:"d M Y" }}</td>
+                <td class="is-numeric">{{ expense.amount|money:app_settings.currency }}</td>
+                <td class="is-numeric"><a class="btn btn--sm" href="{% url 'expense_detail' expense.pk %}">Open</a></td>
+              </tr>
+            {% empty %}
+              <tr><td class="table-empty" colspan="8">No expenses match.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="record-grid view-panel" data-view-panel="cards" hidden style="padding:16px">
+        {% for expense in expenses %}
+          <article class="record-card">
+            <input class="checkbox record-card__check" type="checkbox" data-bulk-check aria-label="Select expense {{ expense.description }}">
+            <details class="row-menu">
+              <summary aria-label="More actions for {{ expense.description }}">
+                {% include 'components/icon.html' with name='more-horizontal' %}
+              </summary>
+              <div class="row-menu__panel">
+                <a href="{% url 'expense_detail' expense.pk %}">{% include 'components/icon.html' with name='external-link' %} Open expense</a>
+                <a href="{% url 'expense_edit' expense.pk %}">{% include 'components/icon.html' with name='edit' %} Edit expense</a>
+              </div>
+            </details>
+            <div class="record-card__head">
+              <span class="entity-avatar entity-avatar--rose">{{ expense.payee|initials }}</span>
+              <div class="record-card__title-wrap">
+                <a class="record-card__title" href="{% url 'expense_detail' expense.pk %}">{{ expense.description|default:"Expense"|truncatechars:38 }}</a>
+                <span class="record-card__meta">{{ expense.payee }} &middot; {{ expense.expense_date|date:"d M Y" }}</span>
+              </div>
+            </div>
+            <div class="record-card__badges">
+              <span class="trade-pill trade-pill--slate">{{ expense.category.name }}</span>
+              <span class="status status--accent">{{ expense.get_payment_method_display|default:"Recorded" }}</span>
+            </div>
+            <div class="record-card__pairs">
+              <div class="record-card__pair"><span>Amount</span><strong>{{ expense.amount|money:app_settings.currency }}</strong></div>
+              <div class="record-card__pair"><span>Date</span><strong>{{ expense.expense_date|date:"d M Y" }}</strong></div>
+            </div>
+          </article>
+        {% empty %}
+          <div class="empty-state" style="grid-column:1/-1">No expenses match.</div>
+        {% endfor %}
+      </div>
     </div>
-  </div>
+
+    <div class="bulk-bar" data-bulk-bar role="region" aria-label="Bulk actions">
+      <span class="bulk-bar__count"><span data-bulk-count>0</span> selected</span>
+      <div class="bulk-bar__actions">
+        <a class="btn btn--sm" href="{% querystring export='1' %}">{% include 'components/icon.html' with name='download' %} Export</a>
+        <button type="button" class="btn btn--sm btn--ghost" data-bulk-clear>Clear</button>
+      </div>
+    </div>
+  </section>
 {% endblock %}

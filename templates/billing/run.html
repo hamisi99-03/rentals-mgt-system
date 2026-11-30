@@ -32,6 +32,10 @@
         <div class="form-field">
           {% include 'components/field.html' with field=form.due_date %}
         </div>
+        <label class="checkbox-row text-faint" style="font-size:var(--font-size-sm)">
+          <input class="checkbox" type="checkbox" name="include_service_charge" value="on"{% if include_service_charge %} checked{% endif %}>
+          Include service charge ({{ service_charge_amount|money:app_settings.currency }} per unit)
+        </label>
         <button type="submit" class="btn">Preview</button>
         <a class="btn btn--ghost" href="{% url 'billing' %}">This month</a>
         {% if invoice_count and period_start %}
@@ -53,6 +57,7 @@
           {% csrf_token %}
           <input type="hidden" name="period" value="{{ period_start|date:'Y-m' }}">
           <input type="hidden" name="due_date" value="{{ due_date|date:'Y-m-d' }}">
+          {% if include_service_charge %}<input type="hidden" name="include_service_charge" value="on">{% endif %}
 
           <div class="table-wrap">
             <table class="data-table">
@@ -90,7 +95,9 @@
           </div>
 
           <div class="row row--between mt-md">
-            <p class="text-faint mb-0">Period {{ period_start|date:"d M Y" }} to {{ period_end|date:"d M Y" }} &middot; due {{ due_date|date:"d M Y" }}. VAT is snapshotted when each invoice is generated.</p>
+            <p class="text-faint mb-0">
+              {% if include_service_charge %}Service charge is included for leases without an active service charge. {% endif %}
+              Period {{ period_start|date:"d M Y" }} to {{ period_end|date:"d M Y" }} &middot; due {{ due_date|date:"d M Y" }}. VAT is snapshotted when each invoice is generated.</p>
             <div class="row">
               <a class="btn" href="{% url 'invoices' %}">Cancel</a>
               <button type="submit" class="btn btn--primary">Generate {{ rows|length }} invoice{{ rows|length|pluralize }}</button>
@@ -103,3 +110,4 @@
     {% endif %}
   </div>
 {% endblock %}
+

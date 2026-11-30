@@ -5,7 +5,7 @@ from pathlib import Path
 
 from django.conf import settings
 
-PALETTES = ["ocean", "forest", "sunset", "slate", "plum"]
+PALETTES = ["midnight", "ocean", "forest", "sunset", "slate", "plum"]
 MODES = ["light", "dark"]
 MIN_CONTRAST = 4.5
 

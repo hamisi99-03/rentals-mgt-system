@@ -57,6 +57,12 @@
       <div class="panel__header">
         <div>
           <h2 class="panel__title">Add a charge</h2>
+          {% if service_charge_prefill %}
+            <p class="panel__subtitle">
+              Service charge prefilled for {{ service_charge_months }} month{{ service_charge_months|pluralize }}:
+              {{ service_charge_prefill|money:app_settings.currency }}. Review and add it.
+            </p>
+          {% endif %}
         </div>
       </div>
       <form method="post" novalidate>
@@ -69,3 +75,4 @@
     </section>
   </div>
 {% endblock %}
+

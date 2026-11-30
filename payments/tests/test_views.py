@@ -3,6 +3,7 @@ from decimal import Decimal
 import pytest
 from django.urls import reverse
 
+from operations.models import Deposit
 from payments.models import Payment
 from payments.services import record_payment
 
@@ -53,11 +54,23 @@ def test_allocation_preview_returns_tenant_summary(logged_in, invoice):
     assert summary["open_invoices"] == 1
 
 
-def test_payment_method_is_bank_only(logged_in, invoice):
+def test_payment_methods_include_mpesa_and_bank(logged_in, invoice):
     from payments.forms import PaymentForm
 
     choices = dict(PaymentForm().fields["method"].choices)
-    assert list(choices) == [Payment.METHOD_BANK]
+    assert list(choices) == [Payment.METHOD_MPESA, Payment.METHOD_BANK]
+
+    response = logged_in.post(
+        reverse("payment_new"),
+        {
+            "tenant": invoice.tenant.pk,
+            "date_received": invoice.issue_date.isoformat(),
+            "method": Payment.METHOD_MPESA,
+            "amount": "1000.00",
+        },
+    )
+    assert response.status_code == 302
+    assert Payment.objects.get().method == Payment.METHOD_MPESA
 
     response = logged_in.post(
         reverse("payment_new"),
@@ -69,7 +82,51 @@ def test_payment_method_is_bank_only(logged_in, invoice):
         },
     )
     assert response.status_code == 200
+    assert Payment.objects.count() == 1
+
+
+def test_first_payment_can_record_deposit(logged_in, invoice, lease):
+    response = logged_in.post(
+        reverse("payment_new"),
+        {
+            "tenant": invoice.tenant.pk,
+            "date_received": invoice.issue_date.isoformat(),
+            "method": Payment.METHOD_MPESA,
+            "amount": f"{invoice.total:.2f}",
+            "deposit_paid": "on",
+            "deposit_amount": "2000.00",
+            "notes": "",
+        },
+    )
+    assert response.status_code == 302
+    payment = Payment.objects.get()
+    deposit = Deposit.objects.get(payment=payment)
+    assert deposit.lease == lease
+    assert deposit.amount_received == Decimal("2000.00")
+    assert deposit.status == Deposit.STATUS_HELD
+    assert invoice.balance == Decimal("0.00")
+
+
+def test_deposit_option_rejects_second_deposit(logged_in, invoice, lease):
+    from operations.services import record_deposit
+    from django.utils import timezone
+
+    record_deposit(lease, "2000.00", timezone.localdate())
+    response = logged_in.post(
+        reverse("payment_new"),
+        {
+            "tenant": invoice.tenant.pk,
+            "date_received": invoice.issue_date.isoformat(),
+            "method": Payment.METHOD_BANK,
+            "amount": "1000.00",
+            "deposit_paid": "on",
+            "deposit_amount": "2000.00",
+            "notes": "",
+        },
+    )
+    assert response.status_code == 200
     assert Payment.objects.count() == 0
+    assert Deposit.objects.count() == 1
 
 
 def test_record_payment_auto_allocates(logged_in, invoice):
@@ -226,3 +283,5 @@ def test_invoice_detail_shows_payment(logged_in, invoice):
 def test_statement_pages_require_login_and_render(logged_in, invoice):
     response = logged_in.get(reverse("statement_imports"))
     assert response.status_code == 200
+
+

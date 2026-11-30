@@ -51,6 +51,29 @@ def test_generate_selected_lease(logged_in, lease):
     assert invoice.invoice_number.encode() in response.content
 
 
+def test_billing_run_can_include_service_charge(logged_in, lease):
+    response = logged_in.get(
+        reverse("billing")
+        + "?period=2026-01&due_date=2026-01-05&include_service_charge=on"
+    )
+    assert response.status_code == 200
+    assert b"Service charge is included" in response.content
+
+    response = logged_in.post(
+        reverse("billing_generate"),
+        {
+            "period": "2026-01",
+            "due_date": "2026-01-05",
+            "lease_ids": [lease.pk],
+            "include_service_charge": "on",
+        },
+    )
+    assert response.status_code == 302
+    invoice = Invoice.objects.get(lease=lease)
+    assert invoice.total == Decimal("1500.00")
+    assert invoice.lines.get(kind="service").amount == Decimal("500.00")
+
+
 def test_generate_without_selection_warns(logged_in, lease):
     response = logged_in.post(
         reverse("billing_generate"),
@@ -299,3 +322,4 @@ def test_vat_invoice_pdf_builds(logged_in, lease, tenant, settings_obj):
     )
     pdf = build_invoice_pdf(invoice)
     assert pdf.getvalue().startswith(b"%PDF")
+

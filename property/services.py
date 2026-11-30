@@ -171,3 +171,26 @@ def ensure_service_charge(lease, amount=None):
         },
     )
     return charge
+
+def lease_term_months(lease):
+    """Number of calendar months in a fixed lease; 1 for open-ended rentals."""
+    if not lease.end_date:
+        return 1
+    months = (
+        (lease.end_date.year - lease.start_date.year) * 12
+        + (lease.end_date.month - lease.start_date.month)
+        + 1
+    )
+    return max(1, months)
+
+
+def service_charge_estimate(lease, amount=None):
+    """Accumulated service charge over the lease term, for the optional add-on."""
+    from core.models import Settings
+
+    if amount is None:
+        amount = Settings.load().service_charge_amount
+    rate = Decimal(str(amount or "0"))
+    months = lease_term_months(lease)
+    total = (rate * months).quantize(Decimal("0.01"))
+    return months, rate, total

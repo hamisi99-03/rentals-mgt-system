@@ -10,8 +10,8 @@ from core.models import AuditLog, Settings, User
 def test_user_defaults(django_user_model):
     user = django_user_model.objects.create_user(username="owner", password="secret-pass-123")
     assert user.auto_lock_minutes == 15
-    assert user.theme_mode == User.MODE_SYSTEM
-    assert user.theme_palette == "ocean"
+    assert user.theme_mode == User.MODE_DARK
+    assert user.theme_palette == "midnight"
     assert user.theme_density == "comfortable"
     assert user.theme_text_size == "medium"
     assert user.display_name == "owner"
@@ -47,7 +47,7 @@ def test_settings_money_defaults_are_decimal():
     assert settings.number_padding == 4
     assert settings.invoice_due_day == 5
     assert settings.renewal_alert_days == 60
-    assert settings.default_palette == "ocean"
+    assert settings.default_palette == "midnight"
 
 
 @pytest.mark.django_db
@@ -89,3 +89,4 @@ def test_audit_log_is_append_only(django_user_model):
         entry.save()
     with pytest.raises(ValidationError):
         entry.delete()
+

@@ -18,7 +18,6 @@ from property.models import (
 )
 from property.services import (
     DEFAULT_ESCALATION_INTERVAL_MONTHS,
-    ensure_service_charge,
     record_initial_rent,
     record_rent_change,
 )
@@ -226,7 +225,6 @@ class LeaseForm(forms.ModelForm):
         user = get_current_user()
         if is_new:
             record_initial_rent(lease, changed_by=user)
-            ensure_service_charge(lease)
         elif old_rent is not None and old_rent != lease.monthly_rent:
             record_rent_change(lease, old_rent, changed_by=user)
         return lease
@@ -265,3 +263,4 @@ class ImportForm(forms.Form):
         if not upload.name.lower().endswith(".xlsx"):
             raise forms.ValidationError("Upload an .xlsx workbook.")
         return upload
+

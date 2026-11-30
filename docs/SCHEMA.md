@@ -18,13 +18,13 @@ Tenants and documents
 Leases and charges
 • Lease: tenant (FK), unit (FK), agreement_type [lease, monthly], start_date, end_date (blank for an open-ended monthly rental), monthly_rent, deposit_amount, escalation_type [none, percent, fixed], escalation_value, escalation_interval_months (defaults to 24 when a rule is enabled), next_escalation_date, status [draft, active, expired, terminated], terminated_on, termination_reason, notes.
 • LeaseRentHistory: lease (FK), effective_date, old_rent, new_rent, reason [initial, escalation, manual], changed_by.
-• ChargeType: name, kind [service, utility, other], vat_applicable, is_active. Rent comes from the lease itself. A default "Service charge (water, electricity, security, toilet)" type is attached to every new lease at the Settings amount (500.00 by default), as a flat monthly charge regardless of use.
+• ChargeType: name, kind [service, utility, other], vat_applicable, is_active. Rent comes from the lease itself. A service charge (water, electricity, security, toilet) is optional and is never attached automatically: monthly invoice runs can include it at the Settings amount (500.00 by default) as a flat charge, and a fixed-term lease page shows the accumulated term total for the owner to add as a one-time charge.
 • LeaseCharge: lease (FK), charge_type (FK), amount, frequency [monthly, quarterly, once], start_date, end_date, is_active.
 Billing
 • Invoice: invoice_number (unique), tenant (FK), lease (FK), unit (FK), period_start, period_end, issue_date, due_date, subtotal, vat_amount, total, vat_enabled_snapshot, vat_rate_snapshot, status [issued, void], void_reason, voided_by, voided_at. Unique on (lease, period_start), which makes generation idempotent.
 • InvoiceLine: invoice (FK), kind [rent, service, utility, other], charge_type (nullable FK), description, quantity, unit_price, amount, vat_amount.
 Payments and credit
-• Payment: receipt_number (unique), tenant (FK), date_received, method [mpesa, bank, cash, cheque] (new payments are bank deposit only; older values remain readable), amount, reference, cheque_number, cheque_bank, cheque_status [received, banked, bounced], withholding_amount, withholding_cert_no, status [posted, void], notes, statement_row (nullable FK), recorded_by.
+• Payment: receipt_number (unique), tenant (FK), date_received, method [mpesa, bank, cash, cheque] (new payments accept M-Pesa and bank deposit; older values remain readable), amount, reference, cheque_number, cheque_bank, cheque_status [received, banked, bounced], withholding_amount, withholding_cert_no, status [posted, void], notes, statement_row (nullable FK), recorded_by.
 • PaymentAllocation: payment (FK), invoice (FK), amount, allocated_at, is_auto.
 • CreditEntry: tenant (FK), entry_date, amount (positive adds credit, negative uses it), source [overpayment, applied_to_invoice, refund], payment (nullable FK), invoice (nullable FK).
 • StatementImport: source [mpesa, bank] (the import screen accepts bank statements only), file, uploaded_at, uploaded_by, status [pending, completed].
@@ -63,3 +63,4 @@ Updated rules for the build
 1.  One user row. The first-run wizard creates the owner account and there is no sign-up screen afterwards.
 2.  Password reset is done by a local recovery step (a recovery code shown once at setup), because there is no admin to reset it.
 3.  Audit entries do not need a user column beyond the single owner, but keep the field so a second user could be added later without a data migration.
+

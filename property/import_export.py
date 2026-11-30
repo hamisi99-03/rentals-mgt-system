@@ -23,7 +23,6 @@ from property.models import (
 )
 from property.services import (
     DEFAULT_ESCALATION_INTERVAL_MONTHS,
-    ensure_service_charge,
     record_initial_rent,
     refresh_unit_statuses,
     validate_lease_fields,
@@ -686,7 +685,6 @@ def commit_import(preview: ImportPreview) -> dict:
             lease.full_clean()
             lease.save()
             record_initial_rent(lease)
-            ensure_service_charge(lease)
 
         refresh_unit_statuses()
 
@@ -699,3 +697,4 @@ def commit_import(preview: ImportPreview) -> dict:
         }
 
     return counts
+

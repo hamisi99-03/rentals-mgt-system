@@ -376,6 +376,28 @@ def test_preview_reports_escalation(make_lease):
     assert row["total"] == Decimal("1100.00")
 
 
+def test_service_charge_is_opt_in_per_billing_run(make_lease):
+    lease = make_lease()
+    start, end = parse_period(JAN[0])
+
+    rows, _ = preview_period(start, end)
+    row = next(row for row in rows if row["lease"].pk == lease.pk)
+    assert row["total"] == Decimal("1000.00")
+
+    rows, _ = preview_period(start, end, include_service_charge=True)
+    row = next(row for row in rows if row["lease"].pk == lease.pk)
+    assert row["other_amount"] == Decimal("500.00")
+    assert row["total"] == Decimal("1500.00")
+
+    invoice, created = generate_invoice(
+        lease, start, end, JAN[1], include_service_charge=True
+    )
+    assert created
+    service_line = invoice.lines.get(kind=InvoiceLine.KIND_SERVICE)
+    assert service_line.amount == Decimal("500.00")
+    assert invoice.total == Decimal("1500.00")
+
+
 def test_fixed_service_charge_is_flat_and_monthly(make_lease):
     lease = make_lease()
     charge = ensure_service_charge(lease)
@@ -388,3 +410,4 @@ def test_fixed_service_charge_is_flat_and_monthly(make_lease):
     assert service_line.kind == InvoiceLine.KIND_SERVICE
     assert service_line.amount == Decimal("500.00")
     assert invoice.total == Decimal("1500.00")
+

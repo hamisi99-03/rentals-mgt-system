@@ -483,3 +483,16 @@ def test_building_management_pages_render(logged_in, building, floor, unit):
         reverse("import_data"),
     ):
         assert logged_in.get(url).status_code == 200
+
+def test_lease_page_shows_optional_accumulated_service_charge(logged_in, lease):
+    response = logged_in.get(reverse("lease_detail", kwargs={"pk": lease.pk}))
+    assert response.status_code == 200
+    assert b"Service charge for this term" in response.content
+    assert b"Add service charge" in response.content
+
+    response = logged_in.get(
+        reverse("lease_charges", kwargs={"lease_pk": lease.pk})
+        + "?service_charge=1"
+    )
+    assert response.status_code == 200
+    assert b"Service charge prefilled" in response.content

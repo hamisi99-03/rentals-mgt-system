@@ -26,7 +26,7 @@
         <div class="panel__header">
           <div>
             <h2 class="panel__title">Payment details</h2>
-            <p class="panel__subtitle">Bank deposit received and withholding together settle invoices.</p>
+            <p class="panel__subtitle">M-Pesa or bank deposit plus withholding settle invoices. Deposits are recorded separately as a liability.</p>
           </div>
         </div>
 
@@ -40,6 +40,23 @@
           {% include 'components/field.html' with field=form.method %}
           {% include 'components/field.html' with field=form.amount %}
           {% include 'components/field.html' with field=form.reference %}
+
+          <div class="form-field form-field--full">
+            <label class="checkbox-row" for="{{ form.deposit_paid.id_for_label }}">
+              {{ form.deposit_paid }}
+              <span>{{ form.deposit_paid.label }}</span>
+            </label>
+            <span class="help-text">
+              Use this on the first payment when the tenant also paid their deposit.
+              {% if deposit_lease %}
+                Eligible lease: {{ deposit_lease.unit.code }} &middot; agreed deposit {{ deposit_lease.deposit_amount|money:app_settings.currency }}.
+              {% else %}
+                Only available when the tenant has an active lease with no deposit recorded.
+              {% endif %}
+            </span>
+            {{ form.deposit_paid.errors }}
+          </div>
+          {% include 'components/field.html' with field=form.deposit_amount %}
 
           <div class="form-field">
             <label class="checkbox-row" for="{{ form.has_withholding.id_for_label }}">
@@ -126,3 +143,4 @@
 {% block scripts %}
   <script src="{% static 'js/payments.js' %}"></script>
 {% endblock %}
+

@@ -171,7 +171,14 @@ def _line_vat(kind, charge_type, amount, vat_enabled, tenant_vat, vat_rate):
     return Decimal("0.00")
 
 
-def build_line_specs(lease: Lease, rent: Decimal, period_start, period_end, settings_obj):
+def build_line_specs(
+    lease: Lease,
+    rent: Decimal,
+    period_start,
+    period_end,
+    settings_obj,
+    service_charge=None,
+):
     days_in_period = period_days(period_start, period_end)
     lease_days = active_days(
         lease.start_date, lease.end_date or period_end, period_start, period_end
@@ -194,7 +201,12 @@ def build_line_specs(lease: Lease, rent: Decimal, period_start, period_end, sett
         )
     ]
 
-    charges = lease.charges.filter(is_active=True).select_related("charge_type")
+    charges = list(
+        lease.charges.filter(is_active=True).select_related("charge_type")
+    )
+    has_service_charge = any(
+        charge.charge_type.kind == ChargeType.KIND_SERVICE for charge in charges
+    )
     for charge in charges:
         result = _charge_amount(
             charge, lease, period_start, period_end, days_in_period
@@ -212,6 +224,19 @@ def build_line_specs(lease: Lease, rent: Decimal, period_start, period_end, sett
                 description=description,
                 amount=amount,
                 charge_type=charge.charge_type,
+            )
+        )
+
+    if service_charge and service_charge > 0 and not has_service_charge:
+        amount = prorated_amount(service_charge, lease_days, days_in_period)
+        description = f"Service charge - {period_label(period_start)}"
+        if lease_days < days_in_period:
+            description += " (part month)"
+        specs.append(
+            LineSpec(
+                kind=InvoiceLine.KIND_SERVICE,
+                description=description,
+                amount=amount,
             )
         )
 
@@ -272,10 +297,23 @@ def eligible_leases(period_start, period_end):
     )
 
 
-def preview_lease(lease: Lease, period_start, period_end, settings_obj=None):
+def preview_lease(
+    lease: Lease,
+    period_start,
+    period_end,
+    settings_obj=None,
+    include_service_charge=False,
+):
     settings_obj = settings_obj or Settings.load()
     rent, steps, _next_date = simulate_escalations(lease, period_start)
-    specs = build_line_specs(lease, rent, period_start, period_end, settings_obj)
+    service_charge = (
+        Decimal(str(settings_obj.service_charge_amount))
+        if include_service_charge
+        else None
+    )
+    specs = build_line_specs(
+        lease, rent, period_start, period_end, settings_obj, service_charge
+    )
     subtotal, vat, total = totals_for(specs)
     rent_amount = specs[0].amount if specs else Decimal("0.00")
     return {
@@ -291,7 +329,9 @@ def preview_lease(lease: Lease, period_start, period_end, settings_obj=None):
     }
 
 
-def preview_period(period_start, period_end, settings_obj=None):
+def preview_period(
+    period_start, period_end, settings_obj=None, include_service_charge=False
+):
     settings_obj = settings_obj or Settings.load()
     existing = set(
         Invoice.objects.filter(period_start=period_start).values_list("lease_id", flat=True)
@@ -302,7 +342,15 @@ def preview_period(period_start, period_end, settings_obj=None):
         if lease.pk in existing:
             skipped += 1
             continue
-        rows.append(preview_lease(lease, period_start, period_end, settings_obj))
+        rows.append(
+            preview_lease(
+                lease,
+                period_start,
+                period_end,
+                settings_obj,
+                include_service_charge=include_service_charge,
+            )
+        )
     return rows, skipped
 
 
@@ -313,6 +361,7 @@ def generate_invoice(
     due_date,
     user=None,
     settings_obj=None,
+    include_service_charge=False,
 ):
     """Create one invoice for a lease and period. Returns (invoice, created)."""
     if Invoice.objects.filter(lease=lease, period_start=period_start).exists():
@@ -347,7 +396,19 @@ def generate_invoice(
                     ]
                 )
 
-            specs = build_line_specs(lease, rent, period_start, period_end, settings_obj)
+            service_charge = (
+                Decimal(str(settings_obj.service_charge_amount))
+                if include_service_charge
+                else None
+            )
+            specs = build_line_specs(
+                lease,
+                rent,
+                period_start,
+                period_end,
+                settings_obj,
+                service_charge,
+            )
             subtotal, vat, total = totals_for(specs)
             number = next_document_number(
                 NumberSequence.DOC_INVOICE, lease.unit, settings_obj
@@ -404,6 +465,7 @@ def generate_period(
     user=None,
     lease_ids=None,
     settings_obj=None,
+    include_service_charge=False,
 ):
     settings_obj = settings_obj or Settings.load()
     created = []
@@ -415,10 +477,19 @@ def generate_period(
 
     for lease in leases:
         invoice, made = generate_invoice(
-            lease, period_start, period_end, due_date, user=user, settings_obj=settings_obj
+            lease,
+            period_start,
+            period_end,
+            due_date,
+            user=user,
+            settings_obj=settings_obj,
+            include_service_charge=include_service_charge,
         )
         if made:
             created.append(invoice)
         else:
             skipped += 1
     return created, skipped
+
+
+

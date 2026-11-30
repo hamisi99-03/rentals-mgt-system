@@ -217,7 +217,7 @@ def test_refresh_unit_statuses_clears_stale_occupied(unit):
     unit.refresh_from_db()
     assert unit.status == Unit.STATUS_VACANT
 
-def test_new_lease_gets_fixed_flat_service_charge(tenant, unit):
+def test_new_lease_has_no_automatic_service_charge(tenant, unit):
     today = timezone.localdate()
     form = LeaseForm(
         data={
@@ -234,15 +234,10 @@ def test_new_lease_gets_fixed_flat_service_charge(tenant, unit):
     )
     assert form.is_valid(), form.errors
     lease = form.save()
-    charge = lease.charges.get(charge_type__name=SERVICE_CHARGE_NAME)
-    assert charge.amount == Decimal("500.00")
-    assert charge.frequency == "monthly"
-    assert charge.start_date == lease.start_date
-    assert charge.charge_type.kind == "service"
-    assert charge.charge_type.vat_applicable is False
+    assert lease.charges.filter(charge_type__name=SERVICE_CHARGE_NAME).count() == 0
 
 
-def test_editing_a_lease_does_not_duplicate_the_service_charge(tenant, unit):
+def test_editing_a_lease_does_not_add_a_service_charge(tenant, unit):
     today = timezone.localdate()
     data = {
         "tenant": tenant.pk,
@@ -258,13 +253,13 @@ def test_editing_a_lease_does_not_duplicate_the_service_charge(tenant, unit):
     form = LeaseForm(data=data)
     assert form.is_valid(), form.errors
     lease = form.save()
-    assert lease.charges.filter(charge_type__name=SERVICE_CHARGE_NAME).count() == 1
+    assert lease.charges.filter(charge_type__name=SERVICE_CHARGE_NAME).count() == 0
 
     data["monthly_rent"] = "27000.00"
     form = LeaseForm(data=data, instance=lease)
     assert form.is_valid(), form.errors
     form.save()
-    assert lease.charges.filter(charge_type__name=SERVICE_CHARGE_NAME).count() == 1
+    assert lease.charges.filter(charge_type__name=SERVICE_CHARGE_NAME).count() == 0
 
 
 def test_monthly_rental_saves_without_end_date(tenant, unit):
@@ -371,3 +366,4 @@ def test_lease_form_defaults_rent_review_to_24_months(tenant, unit):
     lease = form.save()
     assert lease.escalation_interval_months == DEFAULT_ESCALATION_INTERVAL_MONTHS
     assert lease.next_escalation_date == add_months(start, 24)
+

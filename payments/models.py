@@ -20,7 +20,10 @@ class Payment(TimeStampedModel):
         (METHOD_CASH, "Cash"),
         (METHOD_CHEQUE, "Cheque"),
     ]
-    ENTRY_METHOD_CHOICES = [(METHOD_BANK, "Bank deposit")]
+    ENTRY_METHOD_CHOICES = [
+        (METHOD_MPESA, "M-Pesa"),
+        (METHOD_BANK, "Bank deposit"),
+    ]
 
     CHEQUE_RECEIVED = "received"
     CHEQUE_BANKED = "banked"
@@ -241,3 +244,4 @@ class StatementRow(TimeStampedModel):
 
     def __str__(self):
         return f"{self.tx_date} {self.amount} {self.reference}"
+

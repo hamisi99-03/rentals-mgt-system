@@ -23,10 +23,11 @@ from billing.models import (
     with_balances,
 )
 from billing.pdf import build_invoice_pdf, build_invoices_pdf
-from billing.services import generate_period, parse_period, preview_period
+from billing.services import add_months, generate_period, parse_period, preview_period
 from core.models import Settings
 from core.permissions import role_required
 from property.models import Lease
+from property.services import SERVICE_CHARGE_NAME, service_charge_estimate
 
 
 def _redirect_to_run(period, due_date):
@@ -40,6 +41,7 @@ def billing_run(request):
     settings_obj = Settings.load()
     period_value = request.GET.get("period") or timezone.localdate().strftime("%Y-%m")
     due_value = request.GET.get("due_date", "")
+    include_service_charge = request.GET.get("include_service_charge") == "on"
     form = BillingRunForm({"period": period_value, "due_date": due_value})
 
     rows = []
@@ -54,7 +56,12 @@ def billing_run(request):
         period_start = form.period_start
         period_end = form.period_end
         due_date = form.cleaned_data["due_date"]
-        rows, skipped = preview_period(period_start, period_end, settings_obj)
+        rows, skipped = preview_period(
+            period_start,
+            period_end,
+            settings_obj,
+            include_service_charge=include_service_charge,
+        )
         invoice_count = Invoice.objects.filter(period_start=period_start).count()
         projected_total = sum((row["total"] for row in rows), start=0)
     elif request.GET:
@@ -72,6 +79,8 @@ def billing_run(request):
             "period_end": period_end,
             "due_date": due_date,
             "projected_total": projected_total,
+            "include_service_charge": include_service_charge,
+            "service_charge_amount": settings_obj.service_charge_amount,
         },
     )
 
@@ -91,12 +100,14 @@ def billing_generate(request):
             form.cleaned_data["period"], form.cleaned_data["due_date"]
         )
 
+    include_service_charge = request.POST.get("include_service_charge") == "on"
     created, skipped = generate_period(
         form.period_start,
         form.period_end,
         form.cleaned_data["due_date"],
         user=request.user,
         lease_ids=lease_ids,
+        include_service_charge=include_service_charge,
     )
     message = f"{len(created)} invoice(s) generated."
     if skipped:
@@ -130,6 +141,15 @@ def invoices(request):
         queryset = queryset.filter(status=status)
 
     invoice_rows = list(queryset)
+    payment = request.GET.get("payment", "").strip()
+    if payment in {"paid", "partial", "unpaid", "overdue"}:
+        invoice_rows = [i for i in invoice_rows if i.payment_status == payment]
+    for invoice in invoice_rows:
+        invoice.paid_pct = (
+            min(100, round(invoice.amount_paid * 100 / invoice.total))
+            if invoice.total
+            else 0
+        )
     return render(
         request,
         "billing/invoices.html",
@@ -137,11 +157,23 @@ def invoices(request):
             "invoices": invoice_rows,
             "query": query,
             "selected_status": status,
+            "selected_payment": payment,
+            "payment_statuses": [
+                ("", "All payments"),
+                ("unpaid", "Unpaid"),
+                ("partial", "Partial"),
+                ("overdue", "Overdue"),
+                ("paid", "Paid"),
+            ],
             "period_value": period_value,
             "statuses": Invoice.STATUS_CHOICES,
             "counts": {
                 "total": len(invoice_rows),
                 "value": sum((invoice.total for invoice in invoice_rows), start=0),
+                "paid": sum(1 for i in invoice_rows if i.payment_status == "paid"),
+                "overdue": sum(1 for i in invoice_rows if i.payment_status == "overdue"),
+                "unpaid": sum(1 for i in invoice_rows if i.payment_status == "unpaid"),
+                "partial": sum(1 for i in invoice_rows if i.payment_status == "partial"),
             },
         },
     )
@@ -265,7 +297,30 @@ def lease_charges(request, lease_pk):
     lease = get_object_or_404(
         Lease.objects.select_related("tenant", "unit"), pk=lease_pk
     )
-    form = LeaseChargeForm(request.POST or None)
+    initial = {}
+    if request.method == "GET" and request.GET.get("service_charge") == "1":
+        months, rate, total = service_charge_estimate(lease)
+        charge_type, _created = ChargeType.objects.get_or_create(
+            name=SERVICE_CHARGE_NAME,
+            defaults={
+                "kind": ChargeType.KIND_SERVICE,
+                "vat_applicable": False,
+                "is_active": True,
+            },
+        )
+        target = timezone.localdate().replace(day=1)
+        if lease.start_date.replace(day=1) > target:
+            target = lease.start_date.replace(day=1)
+        if Invoice.objects.filter(lease=lease, period_start=target).exists():
+            target = add_months(target, 1)
+        initial = {
+            "charge_type": charge_type.pk,
+            "amount": total,
+            "frequency": LeaseCharge.FREQUENCY_ONCE,
+            "start_date": target,
+            "is_active": True,
+        }
+    form = LeaseChargeForm(request.POST or None, initial=initial)
     if request.method == "POST" and form.is_valid():
         charge = form.save(commit=False)
         charge.lease = lease
@@ -279,6 +334,8 @@ def lease_charges(request, lease_pk):
             "lease": lease,
             "charges": lease.charges.select_related("charge_type"),
             "form": form,
+            "service_charge_prefill": initial.get("amount"),
+            "service_charge_months": service_charge_estimate(lease)[0] if initial else None,
         },
     )
 
@@ -415,3 +472,7 @@ def meter_reading_delete(request, pk):
         reading.delete()
         messages.success(request, "Meter reading deleted.")
     return redirect("meter_readings")
+
+
+
+

@@ -4,7 +4,7 @@ from django.contrib import messages
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import Q
+from django.db.models import Max, Q
 from django.db.models.deletion import ProtectedError
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -12,8 +12,10 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from core.models import AuditLog
+from core.models import AuditLog, Settings
 from core.permissions import role_required
+from billing.models import Invoice, with_balances
+from payments.models import Payment
 from property.forms import (
     BuildingForm,
     DocumentForm,
@@ -43,6 +45,7 @@ from property.models import (
 )
 from property.services import (
     refresh_lease_statuses,
+    service_charge_estimate,
     sync_unit_status,
 )
 
@@ -132,7 +135,8 @@ def unit_list(request):
         "reserved": sum(1 for unit in unit_rows if unit.status == Unit.STATUS_RESERVED),
     }
 
-    view_mode = "grid" if request.GET.get("view") == "grid" else "table"
+    requested_view = request.GET.get("view")
+    view_mode = requested_view if requested_view in ("grid", "cards") else "table"
     context = {
         "units": unit_rows,
         "floor_groups": floor_groups,
@@ -330,7 +334,16 @@ def floor_delete(request, pk):
 @role_required
 def tenant_list(request):
     refresh_lease_statuses()
-    tenants = Tenant.objects.select_related("primary_unit").prefetch_related("contacts")
+    tenants = (
+        Tenant.objects.select_related("primary_unit")
+        .prefetch_related("contacts")
+        .annotate(
+            last_payment=Max(
+                "payments__date_received",
+                filter=Q(payments__status=Payment.STATUS_POSTED),
+            )
+        )
+    )
     query = request.GET.get("q", "").strip()
     status = request.GET.get("status", "").strip()
     if query:
@@ -359,6 +372,27 @@ def tenant_list(request):
     for tenant in tenant_rows:
         lease = active_by_tenant.get(tenant.pk)
         tenant.display_unit = tenant.primary_unit or (lease.unit if lease else None)
+        period_invoices = list(
+            with_balances(
+                Invoice.objects.filter(
+                    tenant=tenant,
+                    status=Invoice.STATUS_ISSUED,
+                    period_start__year=today.year,
+                    period_start__month=today.month,
+                )
+            )
+        )
+        tenant.period_total = sum(
+            (invoice.total for invoice in period_invoices), start=0
+        )
+        tenant.period_paid = sum(
+            (invoice.amount_paid for invoice in period_invoices), start=0
+        )
+        tenant.paid_pct = (
+            min(100, round(tenant.period_paid * 100 / tenant.period_total))
+            if tenant.period_total
+            else 0
+        )
 
     total_tenants = len(tenant_rows)
     active_tenants = sum(1 for t in tenant_rows if t.status == Tenant.STATUS_ACTIVE)
@@ -707,6 +741,12 @@ def lease_detail(request, pk):
         model="property.Lease", object_id=str(lease.pk)
     ).select_related("user")[:20]
     documents = _documents_for(lease)
+    service_charge_months, service_charge_rate, service_charge_total = (
+        service_charge_estimate(lease, Settings.load().service_charge_amount)
+    )
+    has_service_charge = lease.charges.filter(
+        is_active=True, charge_type__kind="service"
+    ).exists()
     return render(
         request,
         "property/lease_detail.html",
@@ -717,6 +757,10 @@ def lease_detail(request, pk):
             "documents": documents,
             "document_form": DocumentForm(),
             "terminate_form": TerminateLeaseForm(),
+            "service_charge_months": service_charge_months,
+            "service_charge_rate": service_charge_rate,
+            "service_charge_total": service_charge_total,
+            "has_service_charge": has_service_charge,
         },
     )
 
@@ -815,3 +859,6 @@ def import_sample(request):
     )
     response["Content-Disposition"] = 'attachment; filename="rentals-sample-40.xlsx"'
     return response
+
+
+

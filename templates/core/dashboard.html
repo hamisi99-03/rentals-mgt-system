@@ -7,9 +7,15 @@
   <div class="page-header">
     <div>
       <h1 class="page-title">Dashboard</h1>
-      <p class="page-subtitle">{% now "F Y" %} &middot; {{ app_settings.company_name }}</p>
+      <p class="page-summary">
+        <strong>{{ summary.tenant_count }}</strong> tenant{{ summary.tenant_count|pluralize }} across
+        <strong>{{ summary.total_units }}</strong> unit{{ summary.total_units|pluralize }} &middot;
+        {{ summary.occupied }} of {{ summary.total_units }} unit{{ summary.total_units|pluralize }} occupied
+        &middot; updated just now
+      </p>
     </div>
     <div class="page-actions">
+      <a class="btn" href="{% url 'reports' %}">Reports</a>
       <a class="btn btn--primary" href="{% url 'payment_new' %}">
         {% include 'components/icon.html' with name='plus' %} Record payment
       </a>
@@ -27,11 +33,109 @@
       </div>
     {% endif %}
 
-    <div class="metric-grid">
-      {% include 'components/metric_card.html' with label='Rent due' value=summary.rent_due|money:app_settings.currency hint='Billed this month' %}
-      {% include 'components/metric_card.html' with label='Collected' value=summary.collected|money:app_settings.currency hint='Payments this month' %}
-      {% include 'components/metric_card.html' with label='Arrears' value=summary.arrears|money:app_settings.currency hint='Overdue balances' %}
-      {% include 'components/metric_card.html' with label='Occupied' value=summary.occupied_label hint='Active units' %}
+    {% if summary.show_get_started %}
+      <section class="get-started" aria-labelledby="get-started-title">
+        <div class="get-started__head">
+          <div>
+            <h2 class="get-started__title" id="get-started-title">Get started</h2>
+            <p class="get-started__subtitle">Three small steps to get your first month flowing.</p>
+          </div>
+          <span class="get-started__progress">{{ summary.setup_done }} of {{ summary.setup_total }}</span>
+        </div>
+        <ol class="get-started__steps">
+          {% for step in summary.setup_steps %}
+            <li class="get-started__step{% if step.done %} is-done{% endif %}">
+              <span class="get-started__mark">
+                {% if step.done %}{% include 'components/icon.html' with name='check' %}{% else %}{{ forloop.counter }}{% endif %}
+              </span>
+              <span class="get-started__text">
+                <strong>{{ step.label }}</strong>
+                <span>{{ step.meta }}</span>
+              </span>
+              {% if step.done %}
+                <span class="status status--ok">Done</span>
+              {% else %}
+                <a class="btn btn--sm" href="{% url step.url_name %}">Open</a>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ol>
+      </section>
+    {% endif %}
+
+    <div class="dashboard-hero-grid">
+      <section class="hero-card" aria-labelledby="rent-collected-title">
+        <span class="hero-card__eyebrow" id="rent-collected-title">Rent collected this month</span>
+        <div class="hero-number"
+             data-count-up="{{ summary.collected }}"
+             data-count-prefix="{{ app_settings.currency }} "
+             data-count-decimals="2">{{ summary.collected|money:app_settings.currency }}</div>
+        {% if summary.collected %}
+          <div>
+            {% if summary.collected_change is not None %}
+              <span class="hero-change{% if not summary.collected_change_up %} hero-change--down{% endif %}">
+                {% if summary.collected_change_up %}&uarr;{% else %}&darr;{% endif %}
+                {{ summary.collected_change|percentage }} vs last month
+              </span>
+            {% else %}
+              <span class="hero-change">First month of collections</span>
+            {% endif %}
+          </div>
+          <div class="hero-foot">
+            <div>
+              <div class="hero-foot__label">Latest payers</div>
+              <div class="avatar-stack" aria-label="Latest tenants who paid">
+                {% for payer in summary.latest_payers %}
+                  <span class="entity-avatar entity-avatar--{{ payer.name|avatar_tone }}"
+                        title="{{ payer.name }}{% if payer.unit %} &middot; {{ payer.unit.code }}{% endif %}">
+                    {{ payer.name|initials }}
+                  </span>
+                {% endfor %}
+                {% if summary.latest_overflow %}
+                  <span class="avatar-more">+{{ summary.latest_overflow }}</span>
+                {% endif %}
+              </div>
+            </div>
+            <div class="hero-foot__label">{{ summary.total_payers }} tenant{{ summary.total_payers|pluralize }} paid</div>
+          </div>
+        {% else %}
+          <div class="hero-empty">
+            <p>No rent collected yet this month. Record the first payment and this card will start telling the story.</p>
+            <a class="btn btn--primary" href="{% url 'payment_new' %}">
+              {% include 'components/icon.html' with name='plus' %} Record payment
+            </a>
+          </div>
+        {% endif %}
+      </section>
+
+      <div class="stat-stack">
+        <section class="stat-tile" aria-labelledby="rent-due-title">
+          <div class="stat-tile__head">
+            <span class="stat-tile__label" id="rent-due-title">Rent due</span>
+            <span class="status status--warn">Billed</span>
+          </div>
+          <div class="stat-tile__value">{{ summary.rent_due|money:app_settings.currency }}</div>
+          <div class="stat-tile__meta">
+            <span>{{ summary.collection_rate|percentage }} collected</span>
+          </div>
+          <div class="usage-bar usage-bar--ok" role="progressbar"
+               aria-valuenow="{{ summary.collection_rate|floatformat:0 }}" aria-valuemin="0" aria-valuemax="100">
+            <span style="width: {{ summary.collection_rate|floatformat:0 }}%"></span>
+          </div>
+        </section>
+
+        <section class="stat-tile" aria-labelledby="overdue-title">
+          <div class="stat-tile__head">
+            <span class="stat-tile__label" id="overdue-title">Overdue amount</span>
+            <span class="status status--bad">{{ summary.overdue_tenants }} tenant{{ summary.overdue_tenants|pluralize }}</span>
+          </div>
+          <div class="stat-tile__value">{{ summary.arrears|money:app_settings.currency }}</div>
+          <div class="stat-tile__meta">
+            <span>{{ summary.due_soon_count }} due soon &middot; {{ summary.due_soon_amount|money:app_settings.currency }}</span>
+            <a href="{% url 'overdue_reminders' %}">Follow up</a>
+          </div>
+        </section>
+      </div>
     </div>
 
     <div class="split-grid">
@@ -39,61 +143,138 @@
         <div class="panel__header">
           <div>
             <h2 class="panel__title">Income vs expenses</h2>
-            <p class="panel__subtitle">Last 6 months, collected bank deposits and withholding against expenses.</p>
+            <p class="panel__subtitle">Last 6 months of collected deposits against expenses.</p>
           </div>
         </div>
-        <div class="chart-box">
-          <canvas id="income-expense-chart" role="img" aria-label="Income versus expenses over the last 6 months"></canvas>
+        {% if summary.has_money_data %}
+          <div class="chart-box">
+            <canvas id="income-expense-chart" data-currency="{{ app_settings.currency }}"
+                    role="img" aria-label="Income versus expenses over the last 6 months"></canvas>
+          </div>
+        {% else %}
+          <div class="chart-empty">
+            <span class="chart-empty__icon">{% include 'components/icon.html' with name='billing' %}</span>
+            <p>No collections yet. Record your first payment to see this chart.</p>
+            <a class="btn btn--primary btn--sm" href="{% url 'payment_new' %}">
+              {% include 'components/icon.html' with name='plus' %} Record payment
+            </a>
+          </div>
+        {% endif %}
+      </section>
+
+      <section class="panel">
+        <div class="panel__header">
+          <div>
+            <h2 class="panel__title">Units by status</h2>
+            <p class="panel__subtitle">Bubble size follows unit count. Hover for details.</p>
+          </div>
+        </div>
+        <div class="bubble-chart">
+          {% for item in summary.units_by_status %}
+            <div class="bubble bubble--{{ item.tone }}"
+                 style="--size: {{ item.size }}px"
+                 tabindex="0"
+                 data-tip="{{ item.label }}: {{ item.count }} of {{ summary.total_units }} unit{{ summary.total_units|pluralize }}">
+              <span class="bubble__label">{{ item.label }}</span>
+              <span class="bubble__value">{{ item.count }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      </section>
+    </div>
+
+    <div class="split-grid dashboard-row">
+      <section class="panel">
+        <div class="panel__header">
+          <div>
+            <h2 class="panel__title">Needs attention</h2>
+            <p class="panel__subtitle">Follow-ups for the building this week.</p>
+          </div>
+        </div>
+        <div class="attention-list">
+          <a class="attention-row{% if not summary.overdue_tenants %} attention-row--clear{% endif %}" href="{% url 'overdue_reminders' %}">
+            <span class="attention-row__icon{% if summary.overdue_tenants %} attention-row__icon--bad{% endif %}">
+              {% if summary.overdue_tenants %}{% include 'components/icon.html' with name='alert' %}{% else %}{% include 'components/icon.html' with name='check' %}{% endif %}
+            </span>
+            <span class="attention-row__text">
+              <span class="attention-row__title">Overdue tenants</span>
+              <span class="attention-row__meta">Balances past their due date</span>
+            </span>
+            {% if summary.overdue_tenants %}
+              <span class="attention-pill attention-pill--bad">{{ summary.overdue_tenants }}</span>
+              {% include 'components/icon.html' with name='chevron-right' extra_class='attention-row__go' %}
+            {% else %}
+              <span class="attention-clear">All clear</span>
+            {% endif %}
+          </a>
+          <a class="attention-row{% if not summary.leases_ending %} attention-row--clear{% endif %}" href="{% url 'leases' %}">
+            <span class="attention-row__icon{% if summary.leases_ending %} attention-row__icon--warn{% endif %}">
+              {% if summary.leases_ending %}{% include 'components/icon.html' with name='activity' %}{% else %}{% include 'components/icon.html' with name='check' %}{% endif %}
+            </span>
+            <span class="attention-row__text">
+              <span class="attention-row__title">Leases ending in {{ summary.renewal_days }} days</span>
+              <span class="attention-row__meta">Renew or start conversations early</span>
+            </span>
+            {% if summary.leases_ending %}
+              <span class="attention-pill attention-pill--warn">{{ summary.leases_ending }}</span>
+              {% include 'components/icon.html' with name='chevron-right' extra_class='attention-row__go' %}
+            {% else %}
+              <span class="attention-clear">All clear</span>
+            {% endif %}
+          </a>
+          <a class="attention-row{% if not summary.rent_increases %} attention-row--clear{% endif %}" href="{% url 'leases' %}">
+            <span class="attention-row__icon">
+              {% if summary.rent_increases %}{% include 'components/icon.html' with name='billing' %}{% else %}{% include 'components/icon.html' with name='check' %}{% endif %}
+            </span>
+            <span class="attention-row__text">
+              <span class="attention-row__title">Rent increases due this month</span>
+              <span class="attention-row__meta">Scheduled escalations on active leases</span>
+            </span>
+            {% if summary.rent_increases %}
+              <span class="attention-pill attention-pill--accent">{{ summary.rent_increases }}</span>
+              {% include 'components/icon.html' with name='chevron-right' extra_class='attention-row__go' %}
+            {% else %}
+              <span class="attention-clear">All clear</span>
+            {% endif %}
+          </a>
+          <a class="attention-row{% if not summary.open_maintenance %} attention-row--clear{% endif %}" href="{% url 'maintenance' %}?status=open">
+            <span class="attention-row__icon{% if summary.open_maintenance %} attention-row__icon--warn{% endif %}">
+              {% if summary.open_maintenance %}{% include 'components/icon.html' with name='maintenance' %}{% else %}{% include 'components/icon.html' with name='check' %}{% endif %}
+            </span>
+            <span class="attention-row__text">
+              <span class="attention-row__title">Open maintenance requests</span>
+              <span class="attention-row__meta">Not marked done yet</span>
+            </span>
+            {% if summary.open_maintenance %}
+              <span class="attention-pill attention-pill--warn">{{ summary.open_maintenance }}</span>
+              {% include 'components/icon.html' with name='chevron-right' extra_class='attention-row__go' %}
+            {% else %}
+              <span class="attention-clear">All clear</span>
+            {% endif %}
+          </a>
         </div>
       </section>
 
       <section class="panel">
         <div class="panel__header">
           <div>
-            <h2 class="panel__title">Arrears by age</h2>
-            <p class="panel__subtitle">Overdue invoice balances by days past due.</p>
+            <h2 class="panel__title">Recent activity</h2>
+            <p class="panel__subtitle">The latest changes in plain language.</p>
           </div>
+          <a class="btn btn--sm btn--ghost" href="{% url 'activity_log' %}">View all</a>
         </div>
-        <div class="chart-box">
-          <canvas id="arrears-chart" role="img" aria-label="Arrears by age bucket"></canvas>
+        <div class="activity-feed">
+          {% for entry in summary.recent_activity %}
+            <div class="activity-row">
+              <span class="activity-row__sentence">{{ entry.sentence }}</span>
+              <time class="activity-row__time" title="{{ entry.timestamp|date:'d M Y, H:i' }}">{{ entry.timestamp|time_ago }}</time>
+            </div>
+          {% empty %}
+            <div class="activity-row activity-row--empty">No activity yet. Changes will appear here as you work.</div>
+          {% endfor %}
         </div>
       </section>
     </div>
-
-    <section class="panel">
-      <div class="panel__header">
-        <div>
-          <h2 class="panel__title">Needs attention</h2>
-          <p class="panel__subtitle">Operational follow-ups for the building.</p>
-        </div>
-      </div>
-      <div class="table-wrap">
-        <table class="data-table">
-          <tbody>
-            <tr>
-              <td>Overdue tenants</td>
-              <td class="is-numeric">{{ summary.overdue_tenants }}</td>
-              <td class="is-numeric"><a class="btn btn--sm" href="{% url 'overdue_reminders' %}">View list</a></td>
-            </tr>
-            <tr>
-              <td>Leases ending in {{ summary.renewal_days }} days</td>
-              <td class="is-numeric">{{ summary.leases_ending }}</td>
-              <td class="is-numeric"><a class="btn btn--sm" href="{% url 'leases' %}">View list</a></td>
-            </tr>
-            <tr>
-              <td>Rent increases due this month</td>
-              <td class="is-numeric">{{ summary.rent_increases }}</td>
-              <td class="is-numeric"><a class="btn btn--sm" href="{% url 'leases' %}">View list</a></td>
-            </tr>
-            <tr>
-              <td>Open maintenance requests</td>
-              <td class="is-numeric">{{ summary.open_maintenance }}</td>
-              <td class="is-numeric"><a class="btn btn--sm" href="{% url 'maintenance' %}?status=open">View list</a></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
   </div>
 
   {{ summary.months|json_script:"income-expense-data" }}

@@ -2,7 +2,7 @@
 ; Build with: iscc installer.iss after scripts\build_windows.ps1
 
 #define MyAppName "Rentals Manager"
-#define MyAppVersion "1.4.0"
+#define MyAppVersion "1.5.0"
 #define MyAppPublisher "Rentals Manager"
 #define MyAppExeName "RentalsManager.exe"
 #define MyAppIcon "assets\icon-building.ico"
@@ -40,3 +40,4 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "Launch {#MyAppName}"; Flags: nowait postinstall skipifsilent
+

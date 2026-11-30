@@ -7,7 +7,10 @@
   <div class="page-header">
     <div>
       <h1 class="page-title">Payments</h1>
-      <p class="page-subtitle">Bank deposits, allocations and withholding.</p>
+      <p class="page-summary">
+        <strong>{{ counts.total }}</strong> receipt{{ counts.total|pluralize }} worth
+        <strong>{{ counts.settled|money:app_settings.currency }}</strong> settled &middot; updated just now.
+      </p>
     </div>
     <div class="page-actions">
       <a class="btn" href="{% url 'statement_imports' %}">{% include 'components/icon.html' with name='database' %} Import statement</a>
@@ -15,69 +18,137 @@
     </div>
   </div>
 
-  <div class="stack">
-    <div class="metric-grid">
-      {% include 'components/metric_card.html' with label='Receipts' value=counts.total hint='Matching filters' %}
-      {% include 'components/metric_card.html' with label='Settled' value=counts.settled|money:app_settings.currency hint='Deposit plus withholding' %}
-    </div>
+  <div class="chip-row" aria-label="Payment filters">
+    <a class="chip{% if not selected_status %} is-active{% endif %}" href="{% querystring status='' %}">All <span class="chip__count">{{ counts.total }}</span></a>
+    <a class="chip{% if selected_status == 'posted' %} is-active{% endif %}" href="{% querystring status='posted' %}">Posted <span class="chip__count">{{ counts.posted }}</span></a>
+    <a class="chip{% if selected_status == 'void' %} is-active{% endif %}" href="{% querystring status='void' %}">Void <span class="chip__count">{{ counts.void }}</span></a>
+  </div>
 
-    <section class="panel">
-      <form method="get" class="row">
-        <div class="form-field" style="min-width:240px">
+  <section data-bulk-scope data-view-scope>
+    <div class="data-card">
+      <form method="get" class="table-toolbar">
+        <div class="search-field">
           <label class="sr-only" for="payment-search">Search payments</label>
+          {% include 'components/icon.html' with name='search' %}
           <input class="input" id="payment-search" type="search" name="q" value="{{ query }}" placeholder="Receipt, tenant or reference...">
         </div>
-        <div class="form-field">
-          <label class="sr-only" for="payment-method">Method</label>
-          <select class="select" id="payment-method" name="method">
+        <div class="filter-group">
+          <select class="select" id="payment-method" name="method" aria-label="Method">
             <option value="">All methods</option>
             {% for value, label in methods %}
               <option value="{{ value }}"{% if selected_method == value %} selected{% endif %}>{{ label }}</option>
             {% endfor %}
           </select>
-        </div>
-        <div class="form-field">
-          <label class="sr-only" for="payment-status">Status</label>
-          <select class="select" id="payment-status" name="status">
+          <select class="select" id="payment-status" name="status" aria-label="Status">
             <option value="">All statuses</option>
             {% for value, label in statuses %}
               <option value="{{ value }}"{% if selected_status == value %} selected{% endif %}>{{ label }}</option>
             {% endfor %}
           </select>
+          <button type="submit" class="btn">{% include 'components/icon.html' with name='filter' %} Filter</button>
         </div>
-        <button type="submit" class="btn">Filter</button>
-        {% if query or selected_method or selected_status %}<a class="btn btn--ghost" href="{% url 'payments' %}">Clear</a>{% endif %}
+        <div class="segmented-toggle" role="group" aria-label="View style"
+             data-view-toggle-group data-view-key="payments" data-default-view="table">
+          <button type="button" data-view-target="table" class="is-active" aria-pressed="true">Table</button>
+          <button type="button" data-view-target="cards" aria-pressed="false">Cards</button>
+        </div>
       </form>
-    </section>
 
-    <div class="table-wrap">
-      <table class="data-table">
-        <thead>
-          <tr><th>Receipt</th><th>Tenant</th><th>Date</th><th>Method</th><th class="is-numeric">Deposit</th><th class="is-numeric">Withheld</th><th class="is-numeric">Settled</th><th>Status</th><th></th></tr>
-        </thead>
-        <tbody>
-          {% for payment in payments %}
+      <div class="table-wrap view-panel" data-view-panel="table">
+        <table class="data-table">
+          <thead>
             <tr>
-              <td><a class="table-link" href="{% url 'payment_detail' payment.pk %}">{{ payment.receipt_number }}</a></td>
-              <td><a class="table-link" href="{% url 'tenant_detail' payment.tenant.pk %}">{{ payment.tenant.business_name }}</a></td>
-              <td class="nowrap">{{ payment.date_received|date:"d M Y" }}</td>
-              <td>{{ payment.get_method_display }}</td>
-              <td class="is-numeric">{{ payment.amount|money:app_settings.currency }}</td>
-              <td class="is-numeric">{{ payment.withholding_amount|money:app_settings.currency }}</td>
-              <td class="is-numeric">{{ payment.settlement_amount|money:app_settings.currency }}</td>
-              <td>{% include 'components/badge.html' with label=payment.get_status_display tone=payment.status|status_tone %}</td>
-              <td class="is-numeric">
-                <div class="table-actions">
-                  <a class="btn btn--sm" href="{% url 'payment_detail' payment.pk %}">Open</a>
-                  <a class="btn btn--sm" href="{% url 'payment_pdf' payment.pk %}" target="_blank" rel="noopener">PDF</a>
-                </div>
-              </td>
+              <th class="row-check"><input class="checkbox" type="checkbox" data-bulk-all aria-label="Select all payments"></th>
+              <th>Receipt</th>
+              <th>Tenant</th>
+              <th>Date</th>
+              <th>Method</th>
+              <th class="is-numeric">Deposit</th>
+              <th class="is-numeric">Withheld</th>
+              <th class="is-numeric">Settled</th>
+              <th>Status</th>
+              <th></th>
             </tr>
-          {% empty %}
-            <tr><td class="table-empty" colspan="9">No payments match. <a href="{% url 'payment_new' %}">Record a payment</a>.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {% for payment in payments %}
+              <tr data-row-href="{% url 'payment_detail' payment.pk %}">
+                <td class="row-check"><input class="checkbox" type="checkbox" data-bulk-check aria-label="Select receipt {{ payment.receipt_number }}"></td>
+                <td><a class="table-link" href="{% url 'payment_detail' payment.pk %}">{{ payment.receipt_number }}</a></td>
+                <td>
+                  <div class="entity">
+                    <span class="entity-avatar entity-avatar--{{ payment.tenant.business_name|avatar_tone }}">{{ payment.tenant.business_name|initials }}</span>
+                    <div class="entity__text">
+                      <a class="entity__name" href="{% url 'tenant_detail' payment.tenant.pk %}">{{ payment.tenant.business_name }}</a>
+                      <span class="entity__meta">{{ payment.reference|default:"Bank deposit" }}</span>
+                    </div>
+                  </div>
+                </td>
+                <td class="nowrap">{{ payment.date_received|date:"d M Y" }}</td>
+                <td><span class="trade-pill trade-pill--slate">{{ payment.get_method_display }}</span></td>
+                <td class="is-numeric">{{ payment.amount|money:app_settings.currency }}</td>
+                <td class="is-numeric">{{ payment.withholding_amount|money:app_settings.currency }}</td>
+                <td class="is-numeric">{{ payment.settlement_amount|money:app_settings.currency }}</td>
+                <td><span class="status status--{{ payment.status|status_tone }}">{{ payment.get_status_display }}</span></td>
+                <td class="is-numeric">
+                  <div class="table-actions">
+                    <a class="btn btn--sm" href="{% url 'payment_detail' payment.pk %}">Open</a>
+                    <a class="btn btn--sm" href="{% url 'payment_pdf' payment.pk %}" target="_blank" rel="noopener">PDF</a>
+                  </div>
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td class="table-empty" colspan="10">No payments match. <a href="{% url 'payment_new' %}">Record a payment</a>.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="record-grid view-panel" data-view-panel="cards" hidden style="padding:16px">
+        {% for payment in payments %}
+          <article class="record-card">
+            <input class="checkbox record-card__check" type="checkbox" data-bulk-check aria-label="Select receipt {{ payment.receipt_number }}">
+            <details class="row-menu">
+              <summary aria-label="More actions for {{ payment.receipt_number }}">
+                {% include 'components/icon.html' with name='more-horizontal' %}
+              </summary>
+              <div class="row-menu__panel">
+                <a href="{% url 'payment_detail' payment.pk %}">{% include 'components/icon.html' with name='external-link' %} Open receipt</a>
+                <a href="{% url 'payment_pdf' payment.pk %}" target="_blank" rel="noopener">{% include 'components/icon.html' with name='download' %} Download PDF</a>
+              </div>
+            </details>
+            <div class="record-card__head">
+              <span class="entity-avatar entity-avatar--{{ payment.tenant.business_name|avatar_tone }}">{{ payment.tenant.business_name|initials }}</span>
+              <div class="record-card__title-wrap">
+                <a class="record-card__title" href="{% url 'payment_detail' payment.pk %}">{{ payment.receipt_number }}</a>
+                <span class="record-card__meta">{{ payment.tenant.business_name }} &middot; {{ payment.date_received|date:"d M Y" }}</span>
+              </div>
+            </div>
+            <div class="record-card__badges">
+              <span class="trade-pill trade-pill--slate">{{ payment.get_method_display }}</span>
+              <span class="status status--{{ payment.status|status_tone }}">{{ payment.get_status_display }}</span>
+            </div>
+            <div class="record-card__pairs">
+              <div class="record-card__pair"><span>Deposit</span><strong>{{ payment.amount|money:app_settings.currency }}</strong></div>
+              <div class="record-card__pair"><span>Settled</span><strong>{{ payment.settlement_amount|money:app_settings.currency }}</strong></div>
+            </div>
+            <div class="record-card__foot">
+              <span class="text-faint" style="font-size:11.5px">Withheld {{ payment.withholding_amount|money:app_settings.currency }}</span>
+            </div>
+          </article>
+        {% empty %}
+          <div class="empty-state" style="grid-column:1/-1">No payments match.</div>
+        {% endfor %}
+      </div>
     </div>
-  </div>
+
+    <div class="bulk-bar" data-bulk-bar role="region" aria-label="Bulk actions">
+      <span class="bulk-bar__count"><span data-bulk-count>0</span> selected</span>
+      <div class="bulk-bar__actions">
+        <a class="btn btn--sm" href="{% querystring export='1' %}">{% include 'components/icon.html' with name='download' %} Export</a>
+        <button type="button" class="btn btn--sm btn--ghost" data-bulk-clear>Clear</button>
+      </div>
+    </div>
+  </section>
 {% endblock %}
+

@@ -66,6 +66,7 @@ class User(AbstractUser):
     ]
 
     PALETTE_CHOICES = [
+        ("midnight", "Midnight"),
         ("ocean", "Ocean"),
         ("forest", "Forest"),
         ("sunset", "Sunset"),
@@ -90,8 +91,8 @@ class User(AbstractUser):
         default=15, validators=[MinValueValidator(1), MaxValueValidator(240)]
     )
 
-    theme_mode = models.CharField(max_length=10, choices=MODE_CHOICES, default=MODE_SYSTEM)
-    theme_palette = models.CharField(max_length=20, choices=PALETTE_CHOICES, default="ocean")
+    theme_mode = models.CharField(max_length=10, choices=MODE_CHOICES, default=MODE_DARK)
+    theme_palette = models.CharField(max_length=20, choices=PALETTE_CHOICES, default="midnight")
     theme_density = models.CharField(
         max_length=20, choices=DENSITY_CHOICES, default="comfortable"
     )
@@ -176,7 +177,7 @@ class Settings(TimeStampedModel):
     )
 
     default_palette = models.CharField(
-        max_length=20, choices=User.PALETTE_CHOICES, default="ocean"
+        max_length=20, choices=User.PALETTE_CHOICES, default="midnight"
     )
     brand_color = models.CharField(
         max_length=7, blank=True, validators=[HEX_COLOR_VALIDATOR]

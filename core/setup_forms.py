@@ -29,7 +29,7 @@ class SetupForm(forms.Form):
     password1 = forms.CharField(label="Password", widget=forms.PasswordInput)
     password2 = forms.CharField(label="Confirm password", widget=forms.PasswordInput)
     default_palette = forms.ChoiceField(
-        choices=User.PALETTE_CHOICES, initial="ocean", label="Theme palette"
+        choices=User.PALETTE_CHOICES, initial="midnight", label="Theme palette"
     )
     brand_color = forms.ChoiceField(
         choices=BRAND_COLOR_CHOICES,

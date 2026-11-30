@@ -4,6 +4,8 @@ from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.db.models import Q
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -30,7 +32,8 @@ from payments.services import (
     void_payment,
 )
 from payments.thermal import build_thermal_receipt
-from property.models import Tenant
+from operations.services import record_deposit
+from property.models import Lease, Tenant
 
 
 def _decimal(value):
@@ -75,6 +78,24 @@ def _manual_allocations(request):
     return allocations if found else None
 
 
+def _deposit_lease_for(tenant):
+    """Active lease without a deposit, used by the first-payment deposit option."""
+    today = timezone.localdate()
+    leases = (
+        Lease.objects.filter(
+            tenant=tenant,
+            status=Lease.STATUS_ACTIVE,
+            start_date__lte=today,
+        )
+        .filter(Q(end_date__gte=today) | Q(end_date__isnull=True))
+        .order_by("id")
+    )
+    for lease in leases:
+        if not lease.deposits.exists():
+            return lease
+    return None
+
+
 @role_required
 def payment_new(request):
     initial = {
@@ -93,31 +114,60 @@ def payment_new(request):
         if tenant:
             initial["tenant"] = tenant
 
+    selected_tenant = initial.get("tenant")
+    if request.method == "POST":
+        posted_tenant_id = request.POST.get("tenant")
+        selected_tenant = (
+            Tenant.objects.filter(pk=posted_tenant_id).first()
+            if str(posted_tenant_id).isdigit()
+            else None
+        )
+    deposit_lease = _deposit_lease_for(selected_tenant) if selected_tenant else None
+    if deposit_lease and request.method != "POST":
+        initial["deposit_amount"] = deposit_lease.deposit_amount
+
     form = PaymentForm(request.POST or None, initial=initial)
     error_message = None
 
     if request.method == "POST" and form.is_valid():
-        manual = _manual_allocations(request)
-        try:
-            payment = record_payment(
-                tenant=form.cleaned_data["tenant"],
-                date_received=form.cleaned_data["date_received"],
-                method=form.cleaned_data["method"],
-                amount=form.cleaned_data["amount"] or Decimal("0.00"),
-                withholding_amount=form.cleaned_data["withholding_amount"] or Decimal("0.00"),
-                reference=form.cleaned_data["reference"],
-                cheque_number=form.cleaned_data["cheque_number"],
-                cheque_bank=form.cleaned_data["cheque_bank"],
-                withholding_cert_no=form.cleaned_data["withholding_cert_no"],
-                notes=form.cleaned_data["notes"],
-                manual_allocations=manual,
-                user=request.user,
+        if form.cleaned_data.get("deposit_paid") and deposit_lease is None:
+            form.add_error(
+                "deposit_amount",
+                "No active lease without a recorded deposit was found for this tenant.",
             )
-        except ValidationError as exc:
-            form.add_error(None, exc)
-        else:
-            messages.success(request, f"Payment {payment.receipt_number} recorded.")
-            return redirect("payment_detail", pk=payment.pk)
+        if not form.errors:
+            manual = _manual_allocations(request)
+            try:
+                with transaction.atomic():
+                    payment = record_payment(
+                        tenant=form.cleaned_data["tenant"],
+                        date_received=form.cleaned_data["date_received"],
+                        method=form.cleaned_data["method"],
+                        amount=form.cleaned_data["amount"] or Decimal("0.00"),
+                        withholding_amount=form.cleaned_data["withholding_amount"] or Decimal("0.00"),
+                        reference=form.cleaned_data["reference"],
+                        cheque_number=form.cleaned_data["cheque_number"],
+                        cheque_bank=form.cleaned_data["cheque_bank"],
+                        withholding_cert_no=form.cleaned_data["withholding_cert_no"],
+                        notes=form.cleaned_data["notes"],
+                        manual_allocations=manual,
+                        user=request.user,
+                    )
+                    if form.cleaned_data.get("deposit_paid") and deposit_lease:
+                        record_deposit(
+                            deposit_lease,
+                            form.cleaned_data["deposit_amount"],
+                            form.cleaned_data["date_received"],
+                            payment=payment,
+                        )
+            except ValidationError as exc:
+                form.add_error(None, exc)
+            else:
+                message = f"Payment {payment.receipt_number} recorded."
+                if form.cleaned_data.get("deposit_paid"):
+                    message += " Deposit recorded separately as a liability."
+                messages.success(request, message)
+                return redirect("payment_detail", pk=payment.pk)
 
     raw = request.POST if request.method == "POST" else {
         "tenant": initial.get("tenant").pk if initial.get("tenant") else "",
@@ -143,6 +193,7 @@ def payment_new(request):
             "preview_credit": preview_credit,
             "preview_summary": preview_summary,
             "preview_error": error_message,
+            "deposit_lease": deposit_lease,
         },
     )
 
@@ -225,6 +276,8 @@ def payments(request):
             "statuses": Payment.STATUS_CHOICES,
             "counts": {
                 "total": len(payment_rows),
+                "posted": sum(1 for p in payment_rows if p.status == Payment.STATUS_POSTED),
+                "void": sum(1 for p in payment_rows if p.status == Payment.STATUS_VOID),
                 "settled": sum(
                     (
                         payment.settlement_amount
@@ -253,6 +306,8 @@ def payment_detail(request, pk):
     payment = get_object_or_404(
         Payment.objects.select_related("tenant"), pk=pk
     )
+    from operations.models import Deposit
+
     return render(
         request,
         "payments/payment_detail.html",
@@ -260,6 +315,9 @@ def payment_detail(request, pk):
             "payment": payment,
             "allocations": payment.allocations.select_related("invoice"),
             "credit_entries": payment.credit_entries.select_related("invoice"),
+            "deposits": Deposit.objects.filter(payment=payment).select_related(
+                "lease", "lease__unit"
+            ),
         },
     )
 
@@ -402,3 +460,5 @@ def statement_row_ignore(request, pk):
     else:
         messages.success(request, "Statement row ignored.")
     return redirect("statement_import_detail", pk=row.import_run_id)
+
+

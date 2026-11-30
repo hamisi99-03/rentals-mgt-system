@@ -21,7 +21,7 @@ pip install -r requirements-build.txt
 .\scripts\build_windows.ps1 -Installer
 ```
 
-Outputs `dist\RentalsManager\RentalsManager.exe` and, with Inno Setup, `dist\RentalsManager-Setup-1.4.0.exe`. The exe, installer, shortcuts and window use the fixed brand icon in `assets/`; the app icon is never themed and the owner-uploaded company logo remains separate for invoices and receipts. The installer uses a per-user install and leaves business data in `%LOCALAPPDATA%\RentalsManager`.
+Outputs `dist\RentalsManager\RentalsManager.exe` and, with Inno Setup, `dist\RentalsManager-Setup-1.5.0.exe`. The exe, installer, shortcuts and window use the fixed brand icon in `assets/`; the app icon is never themed and the owner-uploaded company logo remains separate for invoices and receipts. The installer uses a per-user install and leaves business data in `%LOCALAPPDATA%\RentalsManager`.
 
 ## Stack
 
@@ -116,3 +116,4 @@ Restore validates the file, takes a safety backup first, replaces the database a
 - Overdue reminder rows are one per tenant: oldest overdue invoice for {invoice}/{unit}, total overdue balance for {balance}; WhatsApp/call links only appear with a contact phone.
 - Report exports are generated on demand in Excel/PDF; there is no scheduled or emailed report in this phase.
 - Chart.js is vendored under static/vendor (MIT) so charts work fully offline and read their colours from the active theme variables.
+

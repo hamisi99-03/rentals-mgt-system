@@ -353,7 +353,7 @@ def test_full_lifecycle_prospect_to_refund(logged_in, building, floor):
         tenant,
         today,
         "bank",
-        Decimal("300.00"),
+        Decimal("1.00"),
     )
 
     logged_in.post(
@@ -365,7 +365,7 @@ def test_full_lifecycle_prospect_to_refund(logged_in, building, floor):
         },
     )
     move_out = MoveOut.objects.get(lease=lease)
-    outstanding = invoice.total - Decimal("300.00")
+    outstanding = invoice.total - Decimal("1.00")
     assert move_out.deposit_held == Decimal("2400.00")
     assert move_out.arrears_at_exit == outstanding
     assert move_out.refund_amount == Decimal("2400.00") - outstanding
@@ -427,3 +427,4 @@ def test_operations_management_pages_render(logged_in, lease, unit, tenant):
     for url in urls:
         response = logged_in.get(url)
         assert response.status_code == 200, url
+

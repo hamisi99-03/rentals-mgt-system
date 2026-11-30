@@ -7,65 +7,115 @@
   <div class="page-header">
     <div>
       <h1 class="page-title">Maintenance</h1>
-      <p class="page-subtitle">Requests per unit, priority and cost.</p>
+      <p class="page-summary">
+        <strong>{{ counts.total }}</strong> request{{ counts.total|pluralize }},
+        <strong>{{ counts.open }}</strong> open and {{ counts.urgent }} urgent, updated just now.
+      </p>
     </div>
     <div class="page-actions">
-      <a class="btn btn--primary" href="{% url 'maintenance_create' %}">{% include 'components/icon.html' with name='plus' %} Request</a>
+      <a class="btn btn--primary" href="{% url 'maintenance_create' %}">{% include 'components/icon.html' with name='plus' %} New request</a>
     </div>
   </div>
 
-  <div class="stack">
-    <div class="metric-grid">
-      {% include 'components/metric_card.html' with label='Requests' value=counts.total hint='Matching filters' %}
-      {% include 'components/metric_card.html' with label='Open' value=counts.open hint='Not yet done' %}
-      {% include 'components/metric_card.html' with label='Urgent' value=counts.urgent hint='Needs attention' %}
-    </div>
+  <div class="chip-row" aria-label="Maintenance filters">
+    <a class="chip{% if not selected_status %} is-active{% endif %}" href="{% querystring status='' %}">All <span class="chip__count">{{ counts.total }}</span></a>
+    {% for value, label in statuses %}
+      <a class="chip{% if selected_status == value %} is-active{% endif %}" href="{% querystring status=value %}">{{ label }}</a>
+    {% endfor %}
+  </div>
 
-    <section class="panel">
-      <form method="get" class="row">
-        <div class="form-field">
-          <label class="sr-only" for="maintenance-status">Status</label>
-          <select class="select" id="maintenance-status" name="status">
+  <section data-view-scope>
+    <div class="data-card">
+      <form method="get" class="table-toolbar">
+        <div class="search-field">
+          <label class="sr-only" for="maintenance-search">Search requests</label>
+          {% include 'components/icon.html' with name='search' %}
+          <input class="input" id="maintenance-search" type="search" name="q" value="{{ query }}" placeholder="Title, unit or tenant...">
+        </div>
+        <div class="filter-group" style="flex:1">
+          <select class="select" id="maintenance-status" name="status" aria-label="Status">
             <option value="">All statuses</option>
             {% for value, label in statuses %}
               <option value="{{ value }}"{% if selected_status == value %} selected{% endif %}>{{ label }}</option>
             {% endfor %}
           </select>
-        </div>
-        <div class="form-field">
-          <label class="sr-only" for="maintenance-priority">Priority</label>
-          <select class="select" id="maintenance-priority" name="priority">
+          <select class="select" id="maintenance-priority" name="priority" aria-label="Priority">
             <option value="">All priorities</option>
             {% for value, label in priorities %}
               <option value="{{ value }}"{% if selected_priority == value %} selected{% endif %}>{{ label }}</option>
             {% endfor %}
           </select>
+          <button type="submit" class="btn">{% include 'components/icon.html' with name='filter' %} Filter</button>
         </div>
-        <button type="submit" class="btn">Filter</button>
-        {% if selected_status or selected_priority %}<a class="btn btn--ghost" href="{% url 'maintenance' %}">Clear</a>{% endif %}
+        <div class="segmented-toggle" role="group" aria-label="View style"
+             data-view-toggle-group data-view-key="maintenance" data-default-view="table">
+          <button type="button" data-view-target="table" class="is-active" aria-pressed="true">Table</button>
+          <button type="button" data-view-target="cards" aria-pressed="false">Cards</button>
+        </div>
       </form>
-    </section>
 
-    <div class="table-wrap">
-      <table class="data-table">
-        <thead><tr><th>Unit</th><th>Title</th><th>Tenant</th><th>Priority</th><th>Status</th><th>Reported</th><th class="is-numeric">Cost</th><th></th></tr></thead>
-        <tbody>
-          {% for request in requests %}
-            <tr>
-              <td>{{ request.unit.code }}</td>
-              <td><a class="table-link" href="{% url 'maintenance_detail' request.pk %}">{{ request.title }}</a></td>
-              <td>{{ request.tenant.business_name|default:"-" }}</td>
-              <td>{% include 'components/badge.html' with label=request.get_priority_display tone=request.priority|status_tone %}</td>
-              <td>{% include 'components/badge.html' with label=request.get_status_display tone=request.status|status_tone %}</td>
-              <td class="nowrap">{{ request.reported_date|date:"d M Y" }}</td>
-              <td class="is-numeric">{{ request.cost|money:app_settings.currency }}</td>
-              <td class="is-numeric"><a class="btn btn--sm" href="{% url 'maintenance_detail' request.pk %}">Open</a></td>
-            </tr>
-          {% empty %}
-            <tr><td class="table-empty" colspan="8">No maintenance requests.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
+      <div class="table-wrap view-panel" data-view-panel="table">
+        <table class="data-table">
+          <thead><tr><th>Request</th><th>Unit</th><th>Tenant</th><th>Priority</th><th>Status</th><th>Reported</th><th class="is-numeric">Cost</th><th></th></tr></thead>
+          <tbody>
+            {% for request in requests %}
+              <tr data-row-href="{% url 'maintenance_detail' request.pk %}">
+                <td>
+                  <div class="entity">
+                    <span class="entity-avatar entity-avatar--slate">{{ request.unit.code|initials }}</span>
+                    <div class="entity__text">
+                      <a class="entity__name" href="{% url 'maintenance_detail' request.pk %}">{{ request.title }}</a>
+                      <span class="entity__meta">{{ request.unit.code }}{% if request.tenant %} &middot; {{ request.tenant.business_name }}{% endif %}</span>
+                    </div>
+                  </div>
+                </td>
+                <td><span class="unit-badge">{{ request.unit.code }}</span></td>
+                <td>{{ request.tenant.business_name|default:"-" }}</td>
+                <td><span class="status status--{{ request.priority|status_tone }}">{{ request.get_priority_display }}</span></td>
+                <td><span class="status status--{{ request.status|status_tone }}">{{ request.get_status_display }}</span></td>
+                <td class="nowrap">{{ request.reported_date|date:"d M Y" }}</td>
+                <td class="is-numeric">{{ request.cost|money:app_settings.currency }}</td>
+                <td class="is-numeric"><a class="btn btn--sm" href="{% url 'maintenance_detail' request.pk %}">Open</a></td>
+              </tr>
+            {% empty %}
+              <tr><td class="table-empty" colspan="8">No maintenance requests.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="record-grid view-panel" data-view-panel="cards" hidden style="padding:16px">
+        {% for request in requests %}
+          <article class="record-card">
+            <details class="row-menu">
+              <summary aria-label="More actions for {{ request.title }}">
+                {% include 'components/icon.html' with name='more-horizontal' %}
+              </summary>
+              <div class="row-menu__panel">
+                <a href="{% url 'maintenance_detail' request.pk %}">{% include 'components/icon.html' with name='external-link' %} Open request</a>
+                <a href="{% url 'maintenance_edit' request.pk %}">{% include 'components/icon.html' with name='edit' %} Edit request</a>
+              </div>
+            </details>
+            <div class="record-card__head">
+              <span class="entity-avatar entity-avatar--amber">{% include 'components/icon.html' with name='maintenance' %}</span>
+              <div class="record-card__title-wrap">
+                <a class="record-card__title" href="{% url 'maintenance_detail' request.pk %}">{{ request.title }}</a>
+                <span class="record-card__meta">{{ request.unit.code }}{% if request.tenant %} &middot; {{ request.tenant.business_name }}{% endif %}</span>
+              </div>
+            </div>
+            <div class="record-card__badges">
+              <span class="status status--{{ request.priority|status_tone }}">{{ request.get_priority_display }}</span>
+              <span class="status status--{{ request.status|status_tone }}">{{ request.get_status_display }}</span>
+            </div>
+            <div class="record-card__pairs">
+              <div class="record-card__pair"><span>Reported</span><strong>{{ request.reported_date|date:"d M Y" }}</strong></div>
+              <div class="record-card__pair"><span>Cost</span><strong>{{ request.cost|money:app_settings.currency }}</strong></div>
+            </div>
+          </article>
+        {% empty %}
+          <div class="empty-state" style="grid-column:1/-1">No maintenance requests.</div>
+        {% endfor %}
+      </div>
     </div>
-  </div>
+  </section>
 {% endblock %}

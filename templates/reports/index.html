@@ -6,20 +6,23 @@
   <div class="page-header">
     <div>
       <h1 class="page-title">Reports</h1>
-      <p class="page-subtitle">Ledger reports with Excel and PDF exports.</p>
+      <p class="page-summary">Ledger reports with Excel and PDF exports, updated just now.</p>
+    </div>
+    <div class="page-actions">
+      <a class="btn" href="{% url 'overdue_reminders' %}">{% include 'components/icon.html' with name='send' %} Overdue reminders</a>
     </div>
   </div>
 
   <div class="metric-grid">
-    <a class="metric-card" href="{% url 'report_arrears' %}" style="text-decoration:none">
+    <a class="metric-card accent-card accent-card--blue" href="{% url 'report_arrears' %}" style="text-decoration:none">
       <div class="metric-card__label">Arrears</div>
       <div class="metric-card__hint mt-sm">Overdue invoices, ageing and balances.</div>
     </a>
-    <a class="metric-card" href="{% url 'report_monthly' %}" style="text-decoration:none">
+    <a class="metric-card accent-card accent-card--pink" href="{% url 'report_monthly' %}" style="text-decoration:none">
       <div class="metric-card__label">Income &amp; expenses</div>
       <div class="metric-card__hint mt-sm">Collected bank deposits and expenses by month.</div>
     </a>
-    <a class="metric-card" href="{% url 'report_occupancy' %}" style="text-decoration:none">
+    <a class="metric-card accent-card accent-card--beige" href="{% url 'report_occupancy' %}" style="text-decoration:none">
       <div class="metric-card__label">Occupancy</div>
       <div class="metric-card__hint mt-sm">Occupied, vacant and reserved units.</div>
     </a>
