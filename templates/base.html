@@ -26,6 +26,7 @@
   <link rel="stylesheet" href="{% static 'css/theme.css' %}">
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
   <link rel="stylesheet" href="{% static 'css/redesign.css' %}">
+  <link rel="stylesheet" href="{% static 'css/navigation.css' %}">
   <link rel="stylesheet" href="{% static 'css/print.css' %}" media="print">
   {% block head %}{% endblock %}
 </head>
@@ -44,49 +45,45 @@
   {% if user.is_authenticated %}
     <a class="skip-link" href="#main">Skip to content</a>
     <div class="app-shell">
-      <aside class="sidebar" id="sidebar">
+      <aside class="sidebar" id="sidebar" aria-label="Primary navigation">
         <div class="sidebar__brand">
-          <a class="sidebar__brand-link" href="{% url 'dashboard' %}">
+          <a class="sidebar__brand-link" href="{% url 'dashboard' %}" title="{{ app_settings.company_name }}">
             <img class="brand__mark" src="{% static 'img/icon-building-1024.png' %}" alt="" width="34" height="34">
             <span class="brand__text">
               <span class="brand__name">{{ app_settings.company_name }}</span>
-              <span class="brand__sub">Property workspace</span>
+              <span class="brand__sub">{{ app_settings.address|default:"Property workspace"|truncatechars:42 }}</span>
             </span>
           </a>
-          <button type="button" class="icon-button sidebar__collapse" data-sidebar-collapse
-                  aria-label="Collapse navigation" aria-expanded="true">
-            {% include 'components/icon.html' with name='chevrons-left' %}
-          </button>
         </div>
 
         <nav class="sidebar__nav" aria-label="Main">
-          {% for section in nav_sections %}
-            <div class="nav-section">
-              <p class="nav-section__label">{{ section.label }}</p>
-              {% for item in section.items %}
-                <a class="nav-link{% if active_nav == item.key %} is-active{% endif %}"
-                   href="{% url item.url_name %}"
-                   title="{{ item.label }}"
-                   {% if active_nav == item.key %}aria-current="page"{% endif %}>
-                  {% include 'components/icon.html' with name=item.icon %}
-                  <span class="nav-link__label">{{ item.label }}</span>
-                  {% if item.key == 'billing' and nav_badges.overdue %}
-                    <span class="nav-count">{{ nav_badges.overdue }}</span>
-                  {% elif item.key == 'maintenance' and nav_badges.maintenance %}
-                    <span class="nav-count">{{ nav_badges.maintenance }}</span>
-                  {% elif item.key == 'payments' and nav_badges.due_soon %}
-                    <span class="nav-count nav-count--soft">{{ nav_badges.due_soon }}</span>
-                  {% endif %}
-                </a>
-              {% endfor %}
-            </div>
+          {% for item in nav_items %}
+            {% if item.key == 'expenses' %}<div class="nav-divider" role="separator"></div>{% endif %}
+            <a class="nav-link{% if active_nav == item.key %} is-active{% endif %}"
+               href="{% url item.url_name %}"
+               title="{{ item.label }}"
+               {% if active_nav == item.key %}aria-current="page"{% endif %}>
+              {% include 'components/icon.html' with name=item.icon %}
+              <span class="nav-link__label">{{ item.label }}</span>
+              {% if item.key == 'billing' and nav_badges.overdue %}
+                <span class="nav-count">{{ nav_badges.overdue }}</span>
+              {% elif item.key == 'maintenance' and nav_badges.maintenance %}
+                <span class="nav-count">{{ nav_badges.maintenance }}</span>
+              {% elif item.key == 'payments' and nav_badges.due_soon %}
+                <span class="nav-count nav-count--soft">{{ nav_badges.due_soon }}</span>
+              {% endif %}
+            </a>
           {% endfor %}
         </nav>
 
         <div class="sidebar__bottom">
-          <a class="nav-link{% if active_nav == 'settings' %} is-active{% endif %}" href="{% url 'settings' %}" title="Settings">
-            {% include 'components/icon.html' with name='settings' %}
-            <span class="nav-link__label">Settings</span>
+          <div class="nav-divider" role="separator"></div>
+          <a class="nav-link{% if active_nav == settings_nav_item.key %} is-active{% endif %}"
+             href="{% url settings_nav_item.url_name %}"
+             title="{{ settings_nav_item.label }}"
+             {% if active_nav == settings_nav_item.key %}aria-current="page"{% endif %}>
+            {% include 'components/icon.html' with name=settings_nav_item.icon %}
+            <span class="nav-link__label">{{ settings_nav_item.label }}</span>
           </a>
           <a class="sidebar__backup" href="{% url 'backup_restore' %}" aria-label="Backup status">
             <div class="sidebar__backup-head">
@@ -102,22 +99,9 @@
           </a>
         </div>
       </aside>
-      <div class="sidebar-scrim" data-sidebar-close></div>
 
       <div class="main">
         <header class="topbar">
-          <button type="button" class="icon-button topbar__menu" data-sidebar-toggle aria-label="Toggle navigation">
-            {% include 'components/icon.html' with name='menu' %}
-          </button>
-          <button type="button" class="icon-button topbar__back" data-nav-back aria-label="Go back">
-            {% include 'components/icon.html' with name='arrow-left' %}
-          </button>
-          <nav class="breadcrumb" aria-label="Breadcrumb">
-            <span class="breadcrumb__root">{{ breadcrumb.0 }}</span>
-            {% include 'components/icon.html' with name='chevron-right' %}
-            <span class="breadcrumb__current">{{ breadcrumb.1 }}</span>
-          </nav>
-
           <form class="topbar__search" action="{% url 'search' %}" method="get" role="search">
             {% include 'components/icon.html' with name='search' %}
             <label class="sr-only" for="global-search">Search tenants, units, invoices</label>
@@ -128,6 +112,7 @@
           </form>
 
           <div class="topbar__actions">
+            {% block topbar_action %}{% endblock %}
             <a class="topbar__bell" href="{% url 'overdue_reminders' %}" aria-label="Notifications">
               {% include 'components/icon.html' with name='bell' %}
               {% if nav_badges.notifications %}<span class="topbar__bell-count">{{ nav_badges.notifications }}</span>{% endif %}
@@ -146,22 +131,13 @@
                 <a class="menu-link" href="{% url 'appearance' %}">
                   {% include 'components/icon.html' with name='palette' %} Appearance
                 </a>
-                <a class="menu-link" href="{% url 'activity_log' %}">
-                  {% include 'components/icon.html' with name='activity' %} Activity log
-                </a>
-                <a class="menu-link" href="{% url 'backup_restore' %}">
-                  {% include 'components/icon.html' with name='database' %} Backup &amp; restore
-                </a>
                 <a class="menu-link" href="{% url 'help_page' %}">
-                  {% include 'components/icon.html' with name='alert' %} Help &amp; support
+                  {% include 'components/icon.html' with name='alert' %} Help and Support
                 </a>
                 <hr class="divider">
-                <form method="post" action="{% url 'logout' %}">
-                  {% csrf_token %}
-                  <button type="submit" class="menu-link menu-link--danger">
-                    {% include 'components/icon.html' with name='logout' %} Sign out
-                  </button>
-                </form>
+                <button type="button" class="menu-link menu-link--danger" data-lock-app>
+                  {% include 'components/icon.html' with name='logout' %} Lock app
+                </button>
               </div>
             </details>
           </div>
@@ -172,6 +148,7 @@
         </main>
       </div>
     </div>
+    {% include 'components/loading.html' %}
   {% else %}
     <main class="login-page" id="main">
       {% block auth_content %}{% endblock %}

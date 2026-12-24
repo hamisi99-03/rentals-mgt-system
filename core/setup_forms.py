@@ -8,9 +8,13 @@ from core.models import BRAND_COLOR_CHOICES, User
 
 
 class SetupForm(forms.Form):
-    company_name = forms.CharField(max_length=150, initial="Rental Manager")
+    company_name = forms.CharField(
+        max_length=150, initial="Rental Manager", label="Building name"
+    )
     address = forms.CharField(
-        required=False, widget=forms.Textarea(attrs={"rows": 3})
+        required=False,
+        label="Building address",
+        widget=forms.Textarea(attrs={"rows": 3}),
     )
     phone = forms.CharField(max_length=30, required=False)
     email = forms.EmailField(required=False)

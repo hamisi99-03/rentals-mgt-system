@@ -1,4 +1,4 @@
-/* Small UI helpers: dialogs, confirmations, flash messages, sidebar. */
+/* Small UI helpers: dialogs, confirmations, flash messages, lock app. */
 (function () {
   "use strict";
 
@@ -13,6 +13,18 @@
     if (dialog && typeof dialog.close === "function") {
       dialog.close();
     }
+  }
+
+  function lockApp() {
+    var root = document.documentElement;
+    var token = document.querySelector('meta[name="csrf-token"]');
+    var headers = {};
+    if (token) headers["X-CSRFToken"] = token.content;
+    fetch(root.dataset.lockUrl, { method: "POST", headers: headers, credentials: "same-origin" })
+      .catch(function () {})
+      .finally(function () {
+        window.location.href = root.dataset.loginUrl + "?locked=1";
+      });
   }
 
   document.addEventListener("click", function (event) {
@@ -30,26 +42,10 @@
       return;
     }
 
-    var back = event.target.closest("[data-nav-back]");
-    if (back) {
+    var lockButton = event.target.closest("[data-lock-app]");
+    if (lockButton) {
       event.preventDefault();
-      if (window.history.length > 1) {
-        window.history.back();
-      } else {
-        window.location.assign("/");
-      }
-      return;
-    }
-
-    var toggle = event.target.closest("[data-sidebar-toggle]");
-    if (toggle) {
-      event.preventDefault();
-      var sidebar = document.querySelector(".sidebar");
-      if (sidebar) sidebar.classList.toggle("is-open");
-      var scrim = document.querySelector(".sidebar-scrim");
-      if (scrim) {
-        scrim.classList.toggle("is-visible", Boolean(sidebar && sidebar.classList.contains("is-open")));
-      }
+      lockApp();
       return;
     }
 
@@ -135,50 +131,9 @@
   reset();
 })();
 
-/* Dashboard polish: sidebar collapse, slide-over details, quick actions. */
+/* Dashboard polish: slide-over details and quick actions. */
 (function () {
   "use strict";
-
-  var shell = document.querySelector(".app-shell");
-  var collapseButton = document.querySelector("[data-sidebar-collapse]");
-  var storageKey = "rentals.sidebarCollapsed";
-
-  function setCollapsed(collapsed) {
-    if (!shell) return;
-    shell.classList.toggle("is-collapsed", collapsed);
-    if (collapseButton) {
-      collapseButton.setAttribute("aria-expanded", collapsed ? "false" : "true");
-      collapseButton.setAttribute(
-        "aria-label",
-        collapsed ? "Expand navigation" : "Collapse navigation"
-      );
-    }
-  }
-
-  try {
-    if (window.localStorage.getItem(storageKey) === "1") setCollapsed(true);
-  } catch (error) {
-    /* storage may be unavailable in private mode */
-  }
-
-  if (collapseButton) {
-    collapseButton.addEventListener("click", function () {
-      var next = !shell.classList.contains("is-collapsed");
-      setCollapsed(next);
-      try {
-        window.localStorage.setItem(storageKey, next ? "1" : "0");
-      } catch (error) {
-        /* ignore */
-      }
-    });
-  }
-
-  function closeMobileSidebar() {
-    var sidebar = document.querySelector(".sidebar");
-    var scrim = document.querySelector(".sidebar-scrim");
-    if (sidebar) sidebar.classList.remove("is-open");
-    if (scrim) scrim.classList.remove("is-visible");
-  }
 
   var drawer = document.getElementById("tenant-drawer");
   var lastFocused = null;
@@ -274,17 +229,6 @@
       return;
     }
 
-    var sidebarCloser = event.target.closest("[data-sidebar-close]");
-    if (sidebarCloser) {
-      closeMobileSidebar();
-      return;
-    }
-
-    var navLink = event.target.closest(".sidebar .nav-link");
-    if (navLink && window.innerWidth < 768) {
-      closeMobileSidebar();
-    }
-
     var copyButton = event.target.closest("[data-copy]");
     if (copyButton) {
       event.preventDefault();
@@ -334,6 +278,9 @@
 
     if (event.key === "Escape") {
       closeDrawer();
+      document.querySelectorAll("dialog[open]").forEach(function (dialog) {
+        if (typeof dialog.close === "function") dialog.close();
+      });
       document.querySelectorAll("details.row-menu[open]").forEach(function (menu) {
         menu.removeAttribute("open");
       });
@@ -350,5 +297,27 @@
         searchInput.select();
       }
     }
+  });
+})();
+
+/* Shared loading state: show on submit, hide when returning via back/forward cache. */
+(function () {
+  "use strict";
+
+  var overlay = document.querySelector("[data-loading-overlay]");
+  if (!overlay) return;
+
+  function hide() {
+    overlay.hidden = true;
+  }
+
+  window.addEventListener("pageshow", hide);
+
+  document.addEventListener("submit", function (event) {
+    var form = event.target;
+    if (!(form instanceof HTMLFormElement)) return;
+    if (event.defaultPrevented) return;
+    if ((form.method || "get").toLowerCase() === "get") return;
+    overlay.hidden = false;
   });
 })();

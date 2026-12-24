@@ -1,0 +1,301 @@
+{% extends 'base.html' %}
+{% load static core_extras %}
+
+{% block title %}{{ page_title }} &middot; {{ app_settings.company_name }}{% endblock %}
+
+{% block head %}
+  <link rel="stylesheet" href="{% static 'css/building-register.css' %}">
+{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <p class="back-link"><a href="{{ cancel_url }}">&larr; {% if building %}{{ building.name }}{% else %}Units{% endif %}</a></p>
+      <h1 class="page-title">{{ page_title }}</h1>
+      <p class="page-subtitle">Work in three steps: building details, floor and unit layout, then review and save.</p>
+    </div>
+  </div>
+
+  <form method="post" novalidate id="building-register-form">
+    {% csrf_token %}
+    <div class="stack">
+      <section class="panel">
+        <div class="panel__header">
+          <div>
+            <h2 class="panel__title">1. Building</h2>
+            <p class="panel__subtitle">
+              {% if building %}
+                This building is fixed. Existing floors stay unchanged; new floors are added below.
+              {% else %}
+                Name the building, then set the layout of floors and units in the next step.
+              {% endif %}
+            </p>
+          </div>
+        </div>
+
+        {% if building %}
+          <div class="draft-building-note">
+            <strong>{{ building.name }}</strong>
+            <span class="text-muted">{{ building.address|default:"No address" }} &middot; {{ building.floors.all|length }} existing floor{{ building.floors.all|length|pluralize }}</span>
+          </div>
+        {% else %}
+          <div class="form-grid">
+            {% include 'components/field.html' with field=form.name %}
+            {% include 'components/field.html' with field=form.address %}
+            {% include 'components/field.html' with field=form.notes %}
+          </div>
+        {% endif %}
+
+        <div class="form-section">
+          <h3 class="form-section__title">2. Layout</h3>
+          <p class="form-section__hint">Generate a starting draft. Every floor, code, size and rent can be edited in the next step.</p>
+          <div class="form-grid">
+            {% include 'components/field.html' with field=form.floor_count %}
+            {% include 'components/field.html' with field=form.units_per_floor %}
+            {% include 'components/field.html' with field=form.default_size_sqm %}
+            {% include 'components/field.html' with field=form.default_base_rent %}
+            {% include 'components/field.html' with field=form.start_number %}
+            {% include 'components/field.html' with field=form.number_padding %}
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <a class="btn" href="{{ cancel_url }}">Cancel</a>
+          <button type="submit" name="action" value="generate" class="btn{% if not show_draft %} btn--primary{% endif %}" data-generate-draft>
+            {% if show_draft %}Regenerate draft{% else %}Generate draft{% endif %}
+          </button>
+        </div>
+      </section>
+
+      {% if draft_messages %}
+        <section class="panel draft-errors" role="alert">
+          <h2 class="panel__title">Fix these before saving</h2>
+          <ul class="draft-errors__list">
+            {% for message in draft_messages %}
+              <li>{{ message }}</li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+
+      {% if show_draft %}
+        <section class="panel"{% if just_generated %} data-autoscroll{% endif %}>
+          <div class="panel__header">
+            <div>
+              <h2 class="panel__title">3. Review &amp; save</h2>
+              <p class="panel__subtitle">Change codes, names, sizes, rents and notes. Nothing is saved until you confirm below.</p>
+            </div>
+            <div class="draft-summary" aria-live="polite">
+              <span><strong data-draft-floor-count>{{ draft_floor_count }}</strong> floor{{ draft_floor_count|pluralize }}</span>
+              <span><strong data-draft-unit-count>{{ draft_unit_count }}</strong> unit{{ draft_unit_count|pluralize }}</span>
+            </div>
+          </div>
+
+          {% if draft %}
+            <div class="draft-toolbar">
+              <div class="draft-toolbar__field">
+                <label for="bulk-size">Set size for all units (sqm)</label>
+                <input class="input input--compact" id="bulk-size" type="number" step="0.01" min="0"
+                       value="{{ form.default_size_sqm.value|default_if_none:'' }}" data-bulk-size>
+              </div>
+              <button type="button" class="btn btn--sm" data-apply-size>Apply size</button>
+              <div class="draft-toolbar__field">
+                <label for="bulk-rent">Set rent for all units</label>
+                <input class="input input--compact" id="bulk-rent" type="number" step="0.01" min="0"
+                       value="{{ form.default_base_rent.value|default_if_none:'' }}" data-bulk-rent>
+              </div>
+              <button type="button" class="btn btn--sm" data-apply-rent>Apply rent</button>
+            </div>
+          {% endif %}
+
+          <div class="draft-scope" data-draft-scope data-floor-offset="{% if building %}{{ building.floors.all|length }}{% else %}0{% endif %}">
+            {% for floor in draft %}
+              {% with floor_index=forloop.counter0 %}
+                <section class="draft-floor" data-floor>
+                  <div class="draft-floor__head">
+                    <div class="draft-floor__fields">
+                      <div class="form-field">
+                        <label for="floor-{{ floor_index }}-name">Floor name</label>
+                        <input class="input{% if floor.errors.name %} is-invalid{% endif %}" id="floor-{{ floor_index }}-name"
+                               type="text" name="floor-{{ floor_index }}-name" value="{{ floor.name }}" maxlength="100">
+                        {% with err=floor.errors|get_item:'name' %}{% if err %}<span class="draft-field-error">{{ err }}</span>{% endif %}{% endwith %}
+                      </div>
+                      <div class="form-field draft-floor__sort">
+                        <label for="floor-{{ floor_index }}-sort_order">Sort order</label>
+                        <input class="input{% if floor.errors.sort_order %} is-invalid{% endif %}" id="floor-{{ floor_index }}-sort_order"
+                               type="number" name="floor-{{ floor_index }}-sort_order" value="{{ floor.sort_order }}" min="0" step="1">
+                        {% with err=floor.errors|get_item:'sort_order' %}{% if err %}<span class="draft-field-error">{{ err }}</span>{% endif %}{% endwith %}
+                      </div>
+                      <div class="form-field draft-floor__prefix">
+                        <label for="floor-{{ floor_index }}-prefix">Code prefix</label>
+                        <input class="input" id="floor-{{ floor_index }}-prefix" type="text"
+                               name="floor-{{ floor_index }}-prefix" value="{{ floor.prefix }}" maxlength="5"
+                               data-floor-prefix autocomplete="off">
+                      </div>
+                    </div>
+                    <div class="draft-floor__actions">
+                      <button type="button" class="btn btn--sm" data-renumber-floor>Renumber units</button>
+                      <button type="button" class="btn btn--sm btn--ghost" data-remove-floor>Remove floor</button>
+                    </div>
+                  </div>
+
+                  <div class="table-wrap">
+                    <table class="data-table draft-table">
+                      <thead>
+                        <tr>
+                          <th>Unit code</th>
+                          <th class="is-numeric">Size (sqm)</th>
+                          <th class="is-numeric">Monthly rent</th>
+                          <th>Status</th>
+                          <th>Notes</th>
+                          <th></th>
+                        </tr>
+                      </thead>
+                      <tbody data-unit-rows>
+                        {% for unit in floor.units %}
+                          {% with unit_index=forloop.counter0 %}
+                            <tr data-unit-row>
+                              <td>
+                                <input class="input input--compact{% if unit.errors.code %} is-invalid{% endif %}"
+                                       type="text" name="unit-{{ floor_index }}-{{ unit_index }}-code"
+                                       value="{{ unit.code }}" maxlength="20" aria-label="Unit code" data-unit-code
+                                       autocomplete="off">
+                                {% with err=unit.errors|get_item:'code' %}{% if err %}<span class="draft-field-error">{{ err }}</span>{% endif %}{% endwith %}
+                              </td>
+                              <td>
+                                <input class="input input--compact{% if unit.errors.size_sqm %} is-invalid{% endif %}"
+                                       type="number" step="0.01" min="0" name="unit-{{ floor_index }}-{{ unit_index }}-size_sqm"
+                                       value="{{ unit.size_sqm }}" aria-label="Size in square metres">
+                                {% with err=unit.errors|get_item:'size_sqm' %}{% if err %}<span class="draft-field-error">{{ err }}</span>{% endif %}{% endwith %}
+                              </td>
+                              <td>
+                                <input class="input input--compact{% if unit.errors.base_rent %} is-invalid{% endif %}"
+                                       type="number" step="0.01" min="0" name="unit-{{ floor_index }}-{{ unit_index }}-base_rent"
+                                       value="{{ unit.base_rent }}" aria-label="Monthly rent">
+                                {% with err=unit.errors|get_item:'base_rent' %}{% if err %}<span class="draft-field-error">{{ err }}</span>{% endif %}{% endwith %}
+                              </td>
+                              <td>
+                                <select class="select{% if unit.errors.status %} is-invalid{% endif %}"
+                                        name="unit-{{ floor_index }}-{{ unit_index }}-status" aria-label="Status">
+                                  <option value="vacant"{% if unit.status == 'vacant' %} selected{% endif %}>Vacant</option>
+                                  <option value="reserved"{% if unit.status == 'reserved' %} selected{% endif %}>Reserved</option>
+                                </select>
+                                {% with err=unit.errors|get_item:'status' %}{% if err %}<span class="draft-field-error">{{ err }}</span>{% endif %}{% endwith %}
+                              </td>
+                              <td>
+                                <input class="input input--compact" type="text"
+                                       name="unit-{{ floor_index }}-{{ unit_index }}-notes" value="{{ unit.notes }}"
+                                       aria-label="Notes">
+                              </td>
+                              <td class="draft-cell-actions">
+                                <button type="button" class="btn btn--sm btn--ghost" data-remove-unit>Remove</button>
+                              </td>
+                            </tr>
+                          {% endwith %}
+                        {% empty %}
+                          <tr data-empty-row>
+                            <td class="table-empty" colspan="6">No units on this floor yet. Add one below.</td>
+                          </tr>
+                        {% endfor %}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <div class="draft-floor__footer">
+                    <button type="button" class="btn btn--sm" data-add-unit>Add unit</button>
+                  </div>
+                </section>
+              {% endwith %}
+            {% endfor %}
+          </div>
+
+          <p class="draft-live-warning" data-draft-warning hidden></p>
+
+          <div class="draft-add-floor">
+            <button type="button" class="btn" data-add-floor>Add floor</button>
+          </div>
+
+          <div class="form-actions">
+            <a class="btn" href="{{ cancel_url }}">Cancel</a>
+            <button type="submit" name="action" value="save" class="btn btn--primary" data-save-draft>
+              {% if building %}Add floors &amp; units{% else %}Save building &amp; units{% endif %}
+            </button>
+          </div>
+        </section>
+      {% endif %}
+    </div>
+  </form>
+
+  <template id="draft-floor-template">
+    <section class="draft-floor" data-floor>
+      <div class="draft-floor__head">
+        <div class="draft-floor__fields">
+          <div class="form-field">
+            <label>Floor name</label>
+            <input class="input" type="text" name="floor-__F__-name" maxlength="100" aria-label="Floor name">
+          </div>
+          <div class="form-field draft-floor__sort">
+            <label>Sort order</label>
+            <input class="input draft-input--number" type="number" name="floor-__F__-sort_order" min="0" step="1" aria-label="Sort order">
+          </div>
+          <div class="form-field draft-floor__prefix">
+            <label>Code prefix</label>
+            <input class="input" type="text" name="floor-__F__-prefix" maxlength="5" aria-label="Code prefix" data-floor-prefix autocomplete="off">
+          </div>
+        </div>
+        <div class="draft-floor__actions">
+          <button type="button" class="btn btn--sm" data-renumber-floor>Renumber units</button>
+          <button type="button" class="btn btn--sm btn--ghost" data-remove-floor>Remove floor</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table draft-table">
+          <thead>
+            <tr>
+              <th>Unit code</th>
+              <th class="is-numeric">Size (sqm)</th>
+              <th class="is-numeric">Monthly rent</th>
+              <th>Status</th>
+              <th>Notes</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody data-unit-rows></tbody>
+        </table>
+      </div>
+      <div class="draft-floor__footer">
+        <button type="button" class="btn btn--sm" data-add-unit>Add unit</button>
+      </div>
+    </section>
+  </template>
+
+  <template id="draft-unit-template">
+    <tr data-unit-row>
+      <td>
+        <input class="input input--compact" type="text" name="unit-__F__-__U__-code" maxlength="20" aria-label="Unit code" autocomplete="off">
+      </td>
+      <td>
+        <input class="input input--compact" type="number" step="0.01" min="0" name="unit-__F__-__U__-size_sqm" aria-label="Size in square metres" data-unit-size>
+      </td>
+      <td>
+        <input class="input input--compact" type="number" step="0.01" min="0" name="unit-__F__-__U__-base_rent" aria-label="Monthly rent" data-unit-rent>
+      </td>
+      <td>
+        <select class="select" name="unit-__F__-__U__-status" aria-label="Status">
+          <option value="vacant">Vacant</option>
+          <option value="reserved">Reserved</option>
+        </select>
+      </td>
+      <td>
+        <input class="input input--compact" type="text" name="unit-__F__-__U__-notes" aria-label="Notes">
+      </td>
+      <td class="draft-cell-actions">
+        <button type="button" class="btn btn--sm btn--ghost" data-remove-unit>Remove</button>
+      </td>
+    </tr>
+  </template>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'js/building_register.js' %}"></script>
+{% endblock %}

@@ -1,42 +1,316 @@
 {% extends 'base.html' %}
+{% load static core_extras %}
 
-{% block title %}Reports &middot; {{ app_settings.company_name }}{% endblock %}
+{% block title %}{{ tab_label }} &middot; Reports &middot; {{ app_settings.company_name }}{% endblock %}
+
+{% block head %}
+  <link rel="stylesheet" href="{% static 'css/reports.css' %}">
+{% endblock %}
 
 {% block content %}
   <div class="page-header">
     <div>
       <h1 class="page-title">Reports</h1>
-      <p class="page-summary">Ledger reports with Excel and PDF exports, updated just now.</p>
-    </div>
-    <div class="page-actions">
-      <a class="btn" href="{% url 'overdue_reminders' %}">{% include 'components/icon.html' with name='send' %} Overdue reminders</a>
+      <p class="page-subtitle">Ledger reports with filters and Excel/PDF exports. Choose a tab below.</p>
     </div>
   </div>
 
-  <div class="metric-grid">
-    <a class="metric-card accent-card accent-card--blue" href="{% url 'report_arrears' %}" style="text-decoration:none">
-      <div class="metric-card__label">Arrears</div>
-      <div class="metric-card__hint mt-sm">Overdue invoices, ageing and balances.</div>
-    </a>
-    <a class="metric-card accent-card accent-card--pink" href="{% url 'report_monthly' %}" style="text-decoration:none">
-      <div class="metric-card__label">Income &amp; expenses</div>
-      <div class="metric-card__hint mt-sm">Collected bank deposits and expenses by month.</div>
-    </a>
-    <a class="metric-card accent-card accent-card--beige" href="{% url 'report_occupancy' %}" style="text-decoration:none">
-      <div class="metric-card__label">Occupancy</div>
-      <div class="metric-card__hint mt-sm">Occupied, vacant and reserved units.</div>
-    </a>
-    <a class="metric-card" href="{% url 'report_statement' %}" style="text-decoration:none">
-      <div class="metric-card__label">Tenant statement</div>
-      <div class="metric-card__hint mt-sm">Charges, payments and running balance.</div>
-    </a>
-    <a class="metric-card" href="{% url 'report_tax' %}" style="text-decoration:none">
-      <div class="metric-card__label">Tax summary</div>
-      <div class="metric-card__hint mt-sm">Rent billed, VAT and withholding.</div>
-    </a>
-    <a class="metric-card" href="{% url 'overdue_reminders' %}" style="text-decoration:none">
-      <div class="metric-card__label">Overdue reminders</div>
-      <div class="metric-card__hint mt-sm">Call and WhatsApp follow-up list.</div>
-    </a>
-  </div>
+  <nav class="tabs report-tabs" aria-label="Report tabs">
+    {% for key, label in tabs %}
+      <a class="tab{% if tab == key %} is-active{% endif %}"
+         href="{% url 'reports' %}?tab={{ key }}"
+         {% if tab == key %}aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+
+  <section class="panel report-filter-panel">
+    <form method="get" class="report-filter-form">
+      <input type="hidden" name="tab" value="{{ tab }}">
+      {% if tab == 'arrears' %}
+        <div class="form-field report-filter-field">
+          {% include 'components/field.html' with field=form.as_of %}
+        </div>
+      {% elif tab == 'income' or tab == 'tax' %}
+        <div class="form-field report-filter-field">
+          {% include 'components/field.html' with field=form.start_date %}
+        </div>
+        <div class="form-field report-filter-field">
+          {% include 'components/field.html' with field=form.end_date %}
+        </div>
+      {% elif tab == 'occupancy' %}
+        <div class="form-field report-filter-field">
+          {% include 'components/field.html' with field=form.building %}
+        </div>
+      {% elif tab == 'statements' %}
+        <div class="form-field report-filter-field report-filter-field--wide">
+          {% include 'components/field.html' with field=form.tenant %}
+        </div>
+        <div class="form-field report-filter-field">
+          {% include 'components/field.html' with field=form.start_date %}
+        </div>
+        <div class="form-field report-filter-field">
+          {% include 'components/field.html' with field=form.end_date %}
+        </div>
+      {% endif %}
+      <button type="submit" class="btn report-filter-apply">Apply</button>
+    </form>
+    <div class="report-export-actions" aria-label="Export report">
+      <a class="btn" href="{% querystring export='xlsx' %}">Excel</a>
+      <a class="btn" href="{% querystring export='pdf' %}" target="_blank" rel="noopener">PDF</a>
+    </div>
+  </section>
+
+  {% if tab == 'arrears' %}
+    {% if has_data %}
+      <div class="metric-grid">
+        <div class="metric-card">
+          <div class="metric-card__label">0-30 days</div>
+          <div class="metric-card__value">{{ buckets|get_item:'0-30'|money:app_settings.currency }}</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-card__label">31-60 days</div>
+          <div class="metric-card__value">{{ buckets|get_item:'31-60'|money:app_settings.currency }}</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-card__label">61-90 days</div>
+          <div class="metric-card__value">{{ buckets|get_item:'61-90'|money:app_settings.currency }}</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-card__label">90+ days</div>
+          <div class="metric-card__value">{{ buckets|get_item:'90+'|money:app_settings.currency }}</div>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Invoice</th>
+              <th>Tenant</th>
+              <th>Unit</th>
+              <th>Due date</th>
+              <th class="is-numeric">Days overdue</th>
+              <th class="is-numeric">Amount</th>
+              <th class="is-numeric">Balance</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in rows %}
+              <tr data-row-href="{% url 'invoice_detail' row.invoice.pk %}">
+                <td><a class="table-link" href="{% url 'invoice_detail' row.invoice.pk %}">{{ row.invoice.invoice_number }}</a></td>
+                <td>{{ row.tenant.business_name }}</td>
+                <td>{{ row.unit.code }}</td>
+                <td class="nowrap">{{ row.due_date|date:"d M Y" }}</td>
+                <td class="is-numeric">{{ row.days }}</td>
+                <td class="is-numeric">{{ row.total|money:app_settings.currency }}</td>
+                <td class="is-numeric">{{ row.balance|money:app_settings.currency }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <section class="panel report-empty">
+        {% include 'components/empty_state.html' with icon='check' title=empty_title text=empty_text %}
+      </section>
+    {% endif %}
+
+  {% elif tab == 'income' %}
+    {% if has_data %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Month</th>
+              <th class="is-numeric">Billed</th>
+              <th class="is-numeric">Collected</th>
+              <th class="is-numeric">Expenses</th>
+              <th class="is-numeric">Net</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in rows %}
+              <tr>
+                <td>{{ row.month }}</td>
+                <td class="is-numeric">{{ row.billed|money:app_settings.currency }}</td>
+                <td class="is-numeric">{{ row.collected|money:app_settings.currency }}</td>
+                <td class="is-numeric">{{ row.expenses|money:app_settings.currency }}</td>
+                <td class="is-numeric">{{ row.net|money:app_settings.currency }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td><strong>Total</strong></td>
+              <td class="is-numeric"><strong>{{ totals.billed|money:app_settings.currency }}</strong></td>
+              <td class="is-numeric"><strong>{{ totals.collected|money:app_settings.currency }}</strong></td>
+              <td class="is-numeric"><strong>{{ totals.expenses|money:app_settings.currency }}</strong></td>
+              <td class="is-numeric"><strong>{{ totals.net|money:app_settings.currency }}</strong></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    {% else %}
+      <section class="panel report-empty">
+        {% include 'components/empty_state.html' with icon='reports' title=empty_title text=empty_text %}
+      </section>
+    {% endif %}
+
+  {% elif tab == 'occupancy' %}
+    {% if has_data %}
+      <div class="metric-grid">
+        <div class="metric-card">
+          <div class="metric-card__label">Occupied</div>
+          <div class="metric-card__value">{{ counts.occupied|default:0 }}</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-card__label">Vacant</div>
+          <div class="metric-card__value">{{ counts.vacant|default:0 }}</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-card__label">Reserved</div>
+          <div class="metric-card__value">{{ counts.reserved|default:0 }}</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-card__label">Occupancy rate</div>
+          <div class="metric-card__value">{{ rate|percentage }}</div>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Unit</th>
+              <th>Building</th>
+              <th>Floor</th>
+              <th>Status</th>
+              <th>Tenant</th>
+              <th>Lease end</th>
+              <th class="is-numeric">Base rent</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in rows %}
+              <tr data-row-href="{% url 'unit_detail' row.unit.pk %}">
+                <td><a class="table-link" href="{% url 'unit_detail' row.unit.pk %}">{{ row.unit.code }}</a></td>
+                <td>{{ row.unit.building.name }}</td>
+                <td>{{ row.unit.floor.name }}</td>
+                <td>{{ row.status }}</td>
+                <td>{{ row.tenant }}</td>
+                <td class="nowrap">{% if row.lease_end %}{{ row.lease_end|date:"d M Y" }}{% else %}-{% endif %}</td>
+                <td class="is-numeric">{{ row.rent|money:app_settings.currency }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <section class="panel report-empty">
+        {% include 'components/empty_state.html' with icon='units' title=empty_title text=empty_text %}
+      </section>
+    {% endif %}
+
+  {% elif tab == 'statements' %}
+    {% if statement %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Description</th>
+              <th class="is-numeric">Charged</th>
+              <th class="is-numeric">Paid</th>
+              <th class="is-numeric">Balance</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td></td>
+              <td class="text-muted">Opening balance</td>
+              <td class="is-numeric"></td>
+              <td class="is-numeric"></td>
+              <td class="is-numeric">{{ statement.opening|money:app_settings.currency }}</td>
+            </tr>
+            {% for row in statement.rows %}
+              <tr>
+                <td class="nowrap">{{ row.date|date:"d M Y" }}</td>
+                <td>
+                  {% if row.invoice %}
+                    <a class="table-link" href="{% url 'invoice_detail' row.invoice.pk %}">{{ row.description }}</a>
+                  {% elif row.payment %}
+                    <a class="table-link" href="{% url 'payment_detail' row.payment.pk %}">{{ row.description }}</a>
+                  {% else %}
+                    {{ row.description }}
+                  {% endif %}
+                </td>
+                <td class="is-numeric">{% if row.charged %}{{ row.charged|money:app_settings.currency }}{% endif %}</td>
+                <td class="is-numeric">{% if row.paid %}{{ row.paid|money:app_settings.currency }}{% endif %}</td>
+                <td class="is-numeric">{{ row.balance|money:app_settings.currency }}</td>
+              </tr>
+            {% endfor %}
+            <tr>
+              <td></td>
+              <td class="text-muted"><strong>Closing balance</strong></td>
+              <td class="is-numeric"></td>
+              <td class="is-numeric"></td>
+              <td class="is-numeric"><strong>{{ statement.closing|money:app_settings.currency }}</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      {% if statement.tenant %}
+        <p class="report-footnote">
+          Statement for
+          <a href="{% url 'tenant_detail' statement.tenant.pk %}">{{ statement.tenant.business_name }}</a>
+          &middot; {{ statement.start_date|date:"d M Y" }} to {{ statement.end_date|date:"d M Y" }}
+        </p>
+      {% endif %}
+    {% else %}
+      <section class="panel report-empty">
+        {% include 'components/empty_state.html' with icon='tenants' title=empty_title text=empty_text %}
+      </section>
+    {% endif %}
+
+  {% elif tab == 'tax' %}
+    {% if has_data %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Month</th>
+              <th class="is-numeric">Invoices</th>
+              <th class="is-numeric">Rent billed</th>
+              <th class="is-numeric">VAT charged</th>
+              <th class="is-numeric">Withholding deducted</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in rows %}
+              <tr>
+                <td>{{ row.month }}</td>
+                <td class="is-numeric">{{ row.invoices }}</td>
+                <td class="is-numeric">{{ row.rent_billed|money:app_settings.currency }}</td>
+                <td class="is-numeric">{{ row.vat_charged|money:app_settings.currency }}</td>
+                <td class="is-numeric">{{ row.withholding|money:app_settings.currency }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td><strong>Total</strong></td>
+              <td class="is-numeric"><strong>{{ totals.invoices }}</strong></td>
+              <td class="is-numeric"><strong>{{ totals.rent_billed|money:app_settings.currency }}</strong></td>
+              <td class="is-numeric"><strong>{{ totals.vat_charged|money:app_settings.currency }}</strong></td>
+              <td class="is-numeric"><strong>{{ totals.withholding|money:app_settings.currency }}</strong></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    {% else %}
+      <section class="panel report-empty">
+        {% include 'components/empty_state.html' with icon='reports' title=empty_title text=empty_text %}
+      </section>
+    {% endif %}
+  {% endif %}
 {% endblock %}

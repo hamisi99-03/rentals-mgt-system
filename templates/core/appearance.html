@@ -5,6 +5,7 @@
 {% block content %}
   <div class="page-header">
     <div>
+      <p class="back-link"><a href="{% url 'settings' %}">&larr; Settings</a></p>
       <h1 class="page-title">Appearance</h1>
       <p class="page-subtitle">Change how the app looks. Changes apply instantly and are saved for your user.</p>
     </div>
@@ -80,7 +81,7 @@
         </section>
 
         <div class="form-actions">
-          <a class="btn" href="{% url 'settings' %}">Back to settings</a>
+          <a class="btn" href="{% url 'settings' %}">Cancel</a>
           <button type="submit" class="btn btn--primary">Save appearance</button>
         </div>
       </div>

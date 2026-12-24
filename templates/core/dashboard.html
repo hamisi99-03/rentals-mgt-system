@@ -3,6 +3,12 @@
 
 {% block title %}Dashboard &middot; {{ app_settings.company_name }}{% endblock %}
 
+{% block topbar_action %}
+  <a class="btn btn--primary" href="{% url 'payment_new' %}">
+    {% include 'components/icon.html' with name='plus' %} Record payment
+  </a>
+{% endblock %}
+
 {% block content %}
   <div class="page-header">
     <div>
@@ -11,14 +17,7 @@
         <strong>{{ summary.tenant_count }}</strong> tenant{{ summary.tenant_count|pluralize }} across
         <strong>{{ summary.total_units }}</strong> unit{{ summary.total_units|pluralize }} &middot;
         {{ summary.occupied }} of {{ summary.total_units }} unit{{ summary.total_units|pluralize }} occupied
-        &middot; updated just now
       </p>
-    </div>
-    <div class="page-actions">
-      <a class="btn" href="{% url 'reports' %}">Reports</a>
-      <a class="btn btn--primary" href="{% url 'payment_new' %}">
-        {% include 'components/icon.html' with name='plus' %} Record payment
-      </a>
     </div>
   </div>
 

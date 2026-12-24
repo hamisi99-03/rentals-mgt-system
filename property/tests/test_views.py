@@ -48,12 +48,7 @@ def test_units_filters(logged_in, unit, tenant, lease):
 
 
 def test_create_building_floor_and_unit(logged_in):
-    response = logged_in.post(
-        reverse("buildings"),
-        {"name": "Mwangaza Plaza", "address": "Ngong Road", "notes": ""},
-    )
-    assert response.status_code == 302
-    building = Building.objects.get(name="Mwangaza Plaza")
+    building = Building.objects.create(name="Mwangaza Plaza", address="Ngong Road")
 
     response = logged_in.post(
         reverse("building_detail", kwargs={"pk": building.pk}),

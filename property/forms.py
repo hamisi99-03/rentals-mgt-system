@@ -7,6 +7,15 @@ from django.utils import timezone
 
 from core.forms import apply_widget_classes
 from core.models import get_current_user
+from property.building_registration import (
+    DEFAULT_FLOOR_COUNT,
+    DEFAULT_NUMBER_PADDING,
+    DEFAULT_START_NUMBER,
+    DEFAULT_UNITS_PER_FLOOR,
+    MAX_FLOORS,
+    MAX_GENERATED_UNITS,
+    MAX_UNITS_PER_FLOOR,
+)
 from property.models import (
     Building,
     Document,
@@ -33,6 +42,99 @@ class BuildingForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         apply_widget_classes(self)
         self.fields["name"].widget.attrs["placeholder"] = "e.g. Mwangaza Plaza"
+
+
+class BuildingRegisterForm(forms.Form):
+    name = forms.CharField(
+        max_length=150,
+        label="Building name",
+        widget=forms.TextInput(attrs={"placeholder": "e.g. Mwangaza Plaza"}),
+    )
+    address = forms.CharField(
+        required=False,
+        label="Address",
+        widget=forms.Textarea(attrs={"rows": 2}),
+    )
+    notes = forms.CharField(
+        required=False,
+        label="Notes",
+        widget=forms.Textarea(attrs={"rows": 2}),
+    )
+    default_size_sqm = forms.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        min_value=Decimal("0"),
+        initial=Decimal("0.00"),
+        label="Default size (sqm)",
+        help_text="Prefilled on every generated unit; edit individual units below.",
+        widget=forms.NumberInput(attrs={"step": "0.01", "min": "0"}),
+    )
+    default_base_rent = forms.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        min_value=Decimal("0"),
+        initial=Decimal("0.00"),
+        label="Default monthly rent",
+        help_text="Prefilled on every generated unit; edit individual units below.",
+        widget=forms.NumberInput(attrs={"step": "0.01", "min": "0"}),
+    )
+    floor_count = forms.IntegerField(
+        min_value=1,
+        max_value=MAX_FLOORS,
+        initial=DEFAULT_FLOOR_COUNT,
+        label="Number of floors",
+        help_text="Floors are named Ground floor, First floor, and so on.",
+        widget=forms.NumberInput(attrs={"min": "1", "max": str(MAX_FLOORS)}),
+    )
+    units_per_floor = forms.IntegerField(
+        min_value=1,
+        max_value=MAX_UNITS_PER_FLOOR,
+        initial=DEFAULT_UNITS_PER_FLOOR,
+        label="Units per floor",
+        help_text="Each floor is generated with the same number of units.",
+        widget=forms.NumberInput(
+            attrs={"min": "1", "max": str(MAX_UNITS_PER_FLOOR)}
+        ),
+    )
+    start_number = forms.IntegerField(
+        min_value=1,
+        max_value=9999,
+        initial=DEFAULT_START_NUMBER,
+        label="First unit number",
+        help_text="Numbering starts here on each floor.",
+        widget=forms.NumberInput(attrs={"min": "1", "max": "9999"}),
+    )
+    number_padding = forms.IntegerField(
+        min_value=1,
+        max_value=6,
+        initial=DEFAULT_NUMBER_PADDING,
+        label="Code digits",
+        help_text="Use 2 for A01 or 3 for A001.",
+        widget=forms.NumberInput(attrs={"min": "1", "max": "6"}),
+    )
+
+    def __init__(self, *args, building=None, **kwargs):
+        self.building = building
+        super().__init__(*args, **kwargs)
+        apply_widget_classes(self)
+        if building is not None:
+            for field_name in ("name", "address", "notes"):
+                self.fields.pop(field_name)
+
+    def clean(self):
+        cleaned = super().clean()
+        floor_count = cleaned.get("floor_count")
+        units_per_floor = cleaned.get("units_per_floor")
+        if (
+            floor_count
+            and units_per_floor
+            and floor_count * units_per_floor > MAX_GENERATED_UNITS
+        ):
+            self.add_error(
+                "units_per_floor",
+                f"Generate at most {MAX_GENERATED_UNITS} units at a time.",
+            )
+        return cleaned
 
 
 class FloorForm(forms.ModelForm):

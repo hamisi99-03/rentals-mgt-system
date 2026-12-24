@@ -6,50 +6,22 @@ from django.utils import timezone
 
 from core.models import Settings, User
 
-NAV_SECTIONS = [
-    {
-        "label": "Workspace",
-        "items": [
-            {"key": "dashboard", "label": "Dashboard", "url_name": "dashboard", "icon": "dashboard"},
-            {"key": "units", "label": "Units", "url_name": "units", "icon": "units"},
-            {"key": "tenants", "label": "Tenants", "url_name": "tenants", "icon": "tenants"},
-        ],
-    },
-    {
-        "label": "Finance",
-        "items": [
-            {"key": "billing", "label": "Billing", "url_name": "billing", "icon": "billing"},
-            {"key": "payments", "label": "Payments", "url_name": "payments", "icon": "payments"},
-            {"key": "expenses", "label": "Expenses", "url_name": "expenses", "icon": "expenses"},
-        ],
-    },
-    {
-        "label": "Operations",
-        "items": [
-            {"key": "maintenance", "label": "Maintenance", "url_name": "maintenance", "icon": "maintenance"},
-            {"key": "reports", "label": "Reports", "url_name": "reports", "icon": "reports"},
-        ],
-    },
+NAV_ITEMS = [
+    {"key": "dashboard", "label": "Dashboard", "url_name": "dashboard", "icon": "dashboard"},
+    {"key": "units", "label": "Units", "url_name": "units", "icon": "units"},
+    {"key": "tenants", "label": "Tenants", "url_name": "tenants", "icon": "tenants"},
+    {"key": "billing", "label": "Billing", "url_name": "billing", "icon": "billing"},
+    {"key": "payments", "label": "Payments", "url_name": "payments", "icon": "payments"},
+    {"key": "expenses", "label": "Expenses", "url_name": "expenses", "icon": "expenses"},
+    {"key": "maintenance", "label": "Maintenance", "url_name": "maintenance", "icon": "maintenance"},
+    {"key": "reports", "label": "Reports", "url_name": "reports", "icon": "reports"},
 ]
 
-NAV_ITEMS = [item for section in NAV_SECTIONS for item in section["items"]] + [
-    {"key": "settings", "label": "Settings", "url_name": "settings", "icon": "settings"},
-]
-
-BREADCRUMBS = {
-    "dashboard": ("Workspace", "Dashboard"),
-    "units": ("Workspace", "Units"),
-    "tenants": ("Workspace", "Tenants"),
-    "billing": ("Finance", "Billing"),
-    "invoices": ("Finance", "Invoices"),
-    "payments": ("Finance", "Payments"),
-    "expenses": ("Finance", "Expenses"),
-    "maintenance": ("Operations", "Maintenance"),
-    "reports": ("Operations", "Reports"),
-    "settings": ("Settings", "Settings"),
-    "appearance": ("Settings", "Appearance"),
-    "activity_log": ("Settings", "Activity log"),
-    "backup_restore": ("Settings", "Backup & restore"),
+SETTINGS_NAV_ITEM = {
+    "key": "settings",
+    "label": "Settings",
+    "url_name": "settings",
+    "icon": "settings",
 }
 
 SETTINGS_SUBPAGES = {
@@ -89,7 +61,7 @@ def _resolve_active_nav(url_name):
         return "units"
     if url_name.startswith(("move_out", "deposit")):
         return "tenants"
-    if url_name.startswith(("unit", "building", "floor")):
+    if url_name.startswith(("building", "floor", "unit")):
         return "units"
     if url_name.startswith(("tenant", "contact", "lease")):
         return "tenants"
@@ -144,10 +116,6 @@ def app_context(request):
     density = user.theme_density if is_authenticated else "comfortable"
     text_size = user.theme_text_size if is_authenticated else "medium"
 
-    breadcrumb = BREADCRUMBS.get(active_nav) or BREADCRUMBS.get(url_name)
-    if not breadcrumb:
-        breadcrumb = ("Workspace", active_nav.replace("_", " ").title() or "Dashboard")
-
     try:
         from core.backup import backup_status
 
@@ -157,11 +125,10 @@ def app_context(request):
 
     return {
         "app_settings": Settings.load(),
-        "nav_sections": NAV_SECTIONS,
         "nav_items": NAV_ITEMS,
+        "settings_nav_item": SETTINGS_NAV_ITEM,
         "active_nav": active_nav,
         "nav_badges": _nav_badges() if is_authenticated else {},
-        "breadcrumb": breadcrumb,
         "backup_status": backup,
         "theme_mode": mode,
         "theme_palette": palette,

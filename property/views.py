@@ -16,8 +16,16 @@ from core.models import AuditLog, Settings
 from core.permissions import role_required
 from billing.models import Invoice, with_balances
 from payments.models import Payment
+from property.building_registration import (
+    build_draft,
+    create_building_with_draft,
+    extract_draft,
+    save_draft,
+    validate_draft,
+)
 from property.forms import (
     BuildingForm,
+    BuildingRegisterForm,
     DocumentForm,
     FloorForm,
     ImportForm,
@@ -156,7 +164,26 @@ def unit_list(request):
 
 @role_required
 def unit_create(request):
-    form = UnitForm(request.POST or None)
+    if not Building.objects.exists():
+        messages.info(request, "Register a building first, then add its units.")
+        return redirect("building_register")
+    if not Floor.objects.exists():
+        messages.info(request, "Add a floor to a building before adding a unit.")
+        return redirect("buildings")
+
+    initial = {}
+    building_id = request.GET.get("building", "")
+    if building_id.isdigit():
+        building_obj = Building.objects.filter(pk=building_id).first()
+        if building_obj:
+            initial["building"] = building_obj
+    floor_id = request.GET.get("floor", "")
+    if floor_id.isdigit():
+        floor_obj = Floor.objects.filter(pk=floor_id).first()
+        if floor_obj:
+            initial["building"] = floor_obj.building
+            initial["floor"] = floor_obj
+    form = UnitForm(request.POST or None, initial=initial)
     if request.method == "POST" and form.is_valid():
         unit = form.save()
         sync_unit_status(unit)
@@ -246,17 +273,121 @@ def unit_delete(request, pk):
 
 @role_required
 def building_list(request):
-    form = BuildingForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        building = form.save()
-        messages.success(request, f"Building {building.name} created.")
-        return redirect("building_detail", pk=building.pk)
     buildings = Building.objects.prefetch_related("floors", "units")
     return render(
         request,
         "property/building_list.html",
-        {"buildings": buildings, "form": form},
+        {"buildings": buildings},
     )
+
+
+def _building_register_response(request, form, building=None):
+    action = request.POST.get("action", "")
+    draft = None
+    show_draft = False
+    just_generated = False
+    draft_messages = []
+
+    if request.method == "POST" and action == "generate":
+        if form.is_valid():
+            floor_offset = building.floors.count() if building else 0
+            draft = build_draft(
+                floor_count=form.cleaned_data["floor_count"],
+                units_per_floor=form.cleaned_data["units_per_floor"],
+                size_sqm=form.cleaned_data["default_size_sqm"],
+                base_rent=form.cleaned_data["default_base_rent"],
+                start_number=form.cleaned_data["start_number"],
+                number_padding=form.cleaned_data["number_padding"],
+                floor_offset=floor_offset,
+            )
+            show_draft = True
+            just_generated = True
+
+    elif request.method == "POST" and action == "save":
+        raw_draft = extract_draft(request.POST)
+        existing_floor_names = (
+            set(building.floors.values_list("name", flat=True))
+            if building
+            else set()
+        )
+        existing_codes = set(Unit.objects.values_list("code", flat=True))
+        display_floors, cleaned_floors, draft_messages = validate_draft(
+            raw_draft, existing_floor_names, existing_codes
+        )
+        draft = display_floors
+        show_draft = True
+        form_valid = form.is_valid()
+        if form_valid and cleaned_floors is not None:
+            try:
+                if building is None:
+                    saved_building = create_building_with_draft(
+                        {
+                            "name": form.cleaned_data["name"],
+                            "address": form.cleaned_data.get("address", ""),
+                            "notes": form.cleaned_data.get("notes", ""),
+                        },
+                        cleaned_floors,
+                    )
+                else:
+                    saved_building = building
+                    save_draft(saved_building, cleaned_floors)
+            except ValidationError as exc:
+                draft_messages = list(exc.messages)
+            else:
+                floor_count = len(cleaned_floors)
+                unit_count = sum(len(floor["units"]) for floor in cleaned_floors)
+                floor_word = "floor" if floor_count == 1 else "floors"
+                unit_word = "unit" if unit_count == 1 else "units"
+                if building is None:
+                    messages.success(
+                        request,
+                        f"Building {saved_building.name} created with "
+                        f"{floor_count} {floor_word} and {unit_count} {unit_word}.",
+                    )
+                else:
+                    messages.success(
+                        request,
+                        f"Added {floor_count} {floor_word} and {unit_count} "
+                        f"{unit_word} to {saved_building.name}.",
+                    )
+                return redirect("building_detail", pk=saved_building.pk)
+
+    context = {
+        "form": form,
+        "building": building,
+        "draft": draft,
+        "show_draft": show_draft,
+        "just_generated": just_generated,
+        "draft_messages": draft_messages,
+        "draft_floor_count": len(draft) if draft else 0,
+        "draft_unit_count": (
+            sum(len(floor["units"]) for floor in draft) if draft else 0
+        ),
+        "page_title": (
+            f"Add floors & units to {building.name}"
+            if building
+            else "Register building"
+        ),
+        "cancel_url": (
+            reverse("building_detail", kwargs={"pk": building.pk})
+            if building
+            else reverse("units")
+        ),
+    }
+    return render(request, "property/building_register.html", context)
+
+
+@role_required
+def building_register(request):
+    form = BuildingRegisterForm(request.POST or None)
+    return _building_register_response(request, form)
+
+
+@role_required
+def building_add_units(request, pk):
+    building = get_object_or_404(Building, pk=pk)
+    form = BuildingRegisterForm(request.POST or None, building=building)
+    return _building_register_response(request, form, building=building)
 
 
 @role_required
@@ -267,11 +398,29 @@ def building_detail(request, pk):
         floor = floor_form.save()
         messages.success(request, f"Floor {floor.name} created.")
         return redirect("building_detail", pk=building.pk)
-    floors = building.floors.prefetch_related("units")
+    floors = list(building.floors.prefetch_related("units"))
+    units = list(
+        Unit.objects.filter(building=building)
+        .select_related("floor")
+        .order_by("floor__sort_order", "floor__name", "code")
+    )
+    counts = {
+        "floors": len(floors),
+        "units": len(units),
+        "occupied": sum(1 for unit in units if unit.status == Unit.STATUS_OCCUPIED),
+        "vacant": sum(1 for unit in units if unit.status == Unit.STATUS_VACANT),
+        "reserved": sum(1 for unit in units if unit.status == Unit.STATUS_RESERVED),
+    }
     return render(
         request,
         "property/building_detail.html",
-        {"building": building, "floors": floors, "floor_form": floor_form},
+        {
+            "building": building,
+            "floors": floors,
+            "units": units,
+            "counts": counts,
+            "floor_form": floor_form,
+        },
     )
 
 

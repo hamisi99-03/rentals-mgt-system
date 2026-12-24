@@ -13,8 +13,8 @@
       </p>
     </div>
     <div class="page-actions">
-      <a class="btn" href="{% url 'buildings' %}">{% include 'components/icon.html' with name='units' %} Buildings</a>
       <a class="btn" href="{% url 'prospects' %}">{% include 'components/icon.html' with name='tenants' %} Prospects</a>
+      <a class="btn" href="{% url 'building_register' %}">{% include 'components/icon.html' with name='plus' %} Register building</a>
       <a class="btn btn--primary" href="{% url 'unit_create' %}">{% include 'components/icon.html' with name='plus' %} Add unit</a>
     </div>
   </div>
@@ -88,7 +88,7 @@
                 <td><span class="status status--{{ unit.status|status_tone }}">{{ unit.get_status_display }}</span></td>
               </tr>
             {% empty %}
-              <tr><td class="table-empty" colspan="7">No units match these filters. <a href="{% url 'unit_create' %}">Create a unit</a> or import a workbook.</td></tr>
+              <tr><td class="table-empty" colspan="7">No units match these filters. <a href="{% url 'building_register' %}">Register building</a> to generate floors and units, or <a href="{% url 'unit_create' %}">add one unit</a>.</td></tr>
             {% endfor %}
           </tbody>
         </table>
@@ -131,7 +131,7 @@
             </div>
           </article>
         {% empty %}
-          <div class="empty-state" style="grid-column:1/-1">No units match these filters.</div>
+          <div class="empty-state" style="grid-column:1/-1">No units match these filters. <a href="{% url 'building_register' %}">Register building</a> to generate floors and units.</div>
         {% endfor %}
       </div>
 
@@ -158,8 +158,8 @@
           </div>
         {% else %}
           <div style="padding:16px">
-            {% url 'unit_create' as unit_create_url %}
-            {% include 'components/empty_state.html' with icon='units' title='No units yet' text='Create your building, floors and units, or import the Excel template.' action_url=unit_create_url action_label='Create a unit' %}
+            {% url 'building_register' as building_register_url %}
+            {% include 'components/empty_state.html' with icon='units' title='No units yet' text='Register a building to generate its floors and units, or import the Excel template.' action_url=building_register_url action_label='Register building' %}
           </div>
         {% endif %}
       </div>

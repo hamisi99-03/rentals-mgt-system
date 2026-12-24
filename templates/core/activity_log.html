@@ -6,11 +6,9 @@
 {% block content %}
   <div class="page-header">
     <div>
+      <p class="back-link"><a href="{% url 'settings' %}">&larr; Settings</a></p>
       <h1 class="page-title">Activity log</h1>
       <p class="page-subtitle">Every create, update, delete, login, backup and restore. This log cannot be edited or deleted.</p>
-    </div>
-    <div class="page-actions">
-      <a class="btn" href="{% url 'settings' %}">Back to settings</a>
     </div>
   </div>
 

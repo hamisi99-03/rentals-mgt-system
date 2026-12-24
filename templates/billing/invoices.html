@@ -6,7 +6,8 @@
 {% block content %}
   <div class="page-header">
     <div>
-      <h1 class="page-title">Billing</h1>
+      <p class="back-link"><a href="{% url 'billing' %}">&larr; Billing</a></p>
+      <h1 class="page-title">Invoices</h1>
       <p class="page-summary">
         <strong>{{ counts.total }}</strong> invoice{{ counts.total|pluralize }} worth
         <strong>{{ counts.value|money:app_settings.currency }}</strong>

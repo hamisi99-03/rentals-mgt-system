@@ -91,18 +91,31 @@ def test_shell_pages_render(client, owner, path):
     assert response.status_code == 200
 
 
-def test_global_back_button_is_visible(client, owner):
+def test_global_back_button_and_breadcrumb_are_removed(client, owner):
     client.force_login(owner)
     response = client.get("/")
-    assert b'data-nav-back' in response.content
+    assert b"data-nav-back" not in response.content
+    assert b'class="breadcrumb"' not in response.content
+    assert b"data-sidebar-toggle" not in response.content
 
 
 def test_sidebar_lists_every_section(client, owner):
     client.force_login(owner)
     response = client.get("/")
     html = response.content.decode()
-    for label in ("Dashboard", "Units", "Tenants", "Billing", "Payments", "Maintenance", "Expenses", "Reports", "Settings"):
+    for label in ("Dashboard", "Units", "Tenants", "Billing", "Payments", "Expenses", "Maintenance", "Reports", "Settings"):
         assert label in html
+    assert "Buildings" not in response.context["nav_items"]
+    assert [item["label"] for item in response.context["nav_items"]] == [
+        "Dashboard",
+        "Units",
+        "Tenants",
+        "Billing",
+        "Payments",
+        "Expenses",
+        "Maintenance",
+        "Reports",
+    ]
 
 
 def test_settings_are_saved_and_audited(client, owner):

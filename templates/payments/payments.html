@@ -3,6 +3,12 @@
 
 {% block title %}Payments &middot; {{ app_settings.company_name }}{% endblock %}
 
+{% block topbar_action %}
+  <a class="btn btn--primary" href="{% url 'payment_new' %}">
+    {% include 'components/icon.html' with name='plus' %} Record payment
+  </a>
+{% endblock %}
+
 {% block content %}
   <div class="page-header">
     <div>
@@ -14,7 +20,6 @@
     </div>
     <div class="page-actions">
       <a class="btn" href="{% url 'statement_imports' %}">{% include 'components/icon.html' with name='database' %} Import statement</a>
-      <a class="btn btn--primary" href="{% url 'payment_new' %}">{% include 'components/icon.html' with name='plus' %} Record payment</a>
     </div>
   </div>
 

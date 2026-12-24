@@ -6,10 +6,33 @@ from django.utils import timezone
 from core.forms import apply_widget_classes
 from property.models import Building, Tenant
 
+DATE_FORMAT = "%d/%m/%Y"
+DATE_INPUT_FORMATS = ["%d/%m/%Y", "%Y-%m-%d"]
+
+
+def _date_field(label=None):
+    return forms.DateField(
+        label=label,
+        input_formats=DATE_INPUT_FORMATS,
+        widget=forms.TextInput(
+            attrs={
+                "placeholder": "dd/mm/yyyy",
+                "autocomplete": "off",
+                "inputmode": "numeric",
+            }
+        ),
+    )
+
+
+def _apply_date_format(form):
+    for name in ("as_of", "start_date", "end_date"):
+        if name in form.fields:
+            form.fields[name].widget.format = DATE_FORMAT
+
 
 class DateRangeForm(forms.Form):
-    start_date = forms.DateField(widget=forms.DateInput(attrs={"type": "date"}))
-    end_date = forms.DateField(widget=forms.DateInput(attrs={"type": "date"}))
+    start_date = _date_field("Start date")
+    end_date = _date_field("End date")
 
     def __init__(self, *args, **kwargs):
         initial = dict(kwargs.get("initial") or {})
@@ -19,6 +42,7 @@ class DateRangeForm(forms.Form):
         kwargs["initial"] = initial
         super().__init__(*args, **kwargs)
         apply_widget_classes(self)
+        _apply_date_format(self)
 
     def clean(self):
         cleaned = super().clean()
@@ -30,15 +54,12 @@ class DateRangeForm(forms.Form):
 
 
 class ArrearsForm(forms.Form):
-    as_of = forms.DateField(
-        label="As of",
-        widget=forms.DateInput(attrs={"type": "date"}),
-        initial=timezone.localdate,
-    )
+    as_of = _date_field("As of")
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         apply_widget_classes(self)
+        _apply_date_format(self)
 
 
 class OccupancyForm(forms.Form):
@@ -52,10 +73,7 @@ class OccupancyForm(forms.Form):
 
 
 class TenantStatementForm(DateRangeForm):
-    tenant = forms.ModelChoiceField(queryset=Tenant.objects.order_by("business_name"))
-
-    def __init__(self, *args, **kwargs):
-        initial = kwargs.get("initial") or {}
-        if "tenant" not in initial:
-            kwargs["initial"] = {**initial}
-        super().__init__(*args, **kwargs)
+    tenant = forms.ModelChoiceField(
+        queryset=Tenant.objects.order_by("business_name"),
+        label="Tenant",
+    )

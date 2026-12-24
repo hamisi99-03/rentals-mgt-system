@@ -1,0 +1,63 @@
+.report-tabs {
+  margin-bottom: var(--space-md);
+}
+
+.report-filter-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-md);
+  margin-bottom: var(--space-md);
+}
+
+.report-filter-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-sm);
+  flex: 1;
+  min-width: 0;
+}
+
+.report-filter-field {
+  min-width: 150px;
+}
+
+.report-filter-field--wide {
+  min-width: 240px;
+}
+
+.report-filter-apply {
+  margin-bottom: 0;
+}
+
+.report-export-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+  margin-inline-start: auto;
+}
+
+.report-empty {
+  padding: var(--space-lg);
+}
+
+.report-footnote {
+  margin: var(--space-sm) 0 0;
+  color: var(--text-2);
+  font-size: var(--font-size-sm);
+}
+
+@media (max-width: 900px) {
+  .report-filter-form {
+    width: 100%;
+  }
+
+  .report-export-actions {
+    width: auto;
+    justify-content: flex-end;
+    margin-inline-start: auto;
+  }
+}

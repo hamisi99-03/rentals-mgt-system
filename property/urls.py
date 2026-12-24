@@ -10,6 +10,12 @@ urlpatterns = [
     path("units/<int:pk>/archive/", views.unit_toggle_active, name="unit_toggle_active"),
     path("units/<int:pk>/delete/", views.unit_delete, name="unit_delete"),
     path("buildings/", views.building_list, name="buildings"),
+    path("buildings/register/", views.building_register, name="building_register"),
+    path(
+        "buildings/<int:pk>/add-units/",
+        views.building_add_units,
+        name="building_add_units",
+    ),
     path("buildings/<int:pk>/", views.building_detail, name="building_detail"),
     path("buildings/<int:pk>/edit/", views.building_edit, name="building_edit"),
     path("buildings/<int:pk>/delete/", views.building_delete, name="building_delete"),

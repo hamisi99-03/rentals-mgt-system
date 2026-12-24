@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 import platform
 import zipfile
@@ -208,6 +209,13 @@ def backup_now(request):
     else:
         messages.error(request, f"Backup failed: {log.message}")
     return redirect("backup_restore")
+
+
+def server_error(request):
+    logging.getLogger("rentals.errors").error(
+        "Rendering friendly error page for %s %s", request.method, request.path
+    )
+    return render(request, "500.html", status=500)
 
 
 @role_required

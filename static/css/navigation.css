@@ -1,0 +1,257 @@
+/*
+ * Single navigation system and shared page states.
+ * Loaded after app/redesign so it finalises the responsive sidebar behaviour.
+ * Colours come from theme.css variables only.
+ */
+
+.sidebar {
+  box-shadow: none;
+}
+
+.nav-divider {
+  height: 1px;
+  margin: 6px 8px;
+  background: var(--border);
+  flex: none;
+}
+
+.sidebar__bottom {
+  border-top: 0;
+}
+
+.topbar__menu,
+.topbar__back,
+.breadcrumb,
+.sidebar__collapse,
+.sidebar-scrim {
+  display: none !important;
+}
+
+.topbar__actions .btn {
+  white-space: nowrap;
+}
+
+@media (max-width: 1150px) {
+  .filter-group {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+  }
+
+  .filter-group .select {
+    flex: 1 1 150px;
+    width: auto;
+    min-width: 140px;
+  }
+}
+
+@media (min-width: 900px) {
+  .sidebar,
+  .app-shell.is-collapsed .sidebar {
+    width: var(--sidebar-width);
+    transform: none;
+  }
+
+  .main,
+  .app-shell.is-collapsed .main {
+    margin-inline-start: var(--sidebar-width);
+  }
+
+  .sidebar__brand,
+  .app-shell.is-collapsed .sidebar__brand {
+    padding: 0 14px 0 18px;
+    justify-content: flex-start;
+    gap: 10px;
+  }
+
+  .sidebar__brand-link {
+    flex: 1;
+    justify-content: flex-start;
+  }
+
+  .brand__text {
+    display: flex;
+  }
+
+  .brand__name,
+  .brand__sub {
+    display: block;
+  }
+
+  .sidebar__nav {
+    padding: 16px 12px;
+  }
+
+  .nav-link,
+  .app-shell.is-collapsed .nav-link {
+    justify-content: flex-start;
+    padding: 0 12px;
+    gap: 11px;
+    min-height: 42px;
+  }
+
+  .nav-link > .nav-link__label {
+    display: inline;
+  }
+
+  .nav-link > .nav-count {
+    display: inline-flex;
+  }
+
+  .sidebar__bottom {
+    padding: 12px;
+  }
+
+  .sidebar__backup {
+    display: block;
+  }
+}
+
+@media (max-width: 899px) {
+  .sidebar,
+  .app-shell.is-collapsed .sidebar {
+    width: 72px;
+    transform: none;
+  }
+
+  .main,
+  .app-shell.is-collapsed .main {
+    margin-inline-start: 72px;
+  }
+
+  .sidebar__brand,
+  .app-shell.is-collapsed .sidebar__brand {
+    height: 64px;
+    padding: 0 8px;
+    justify-content: center;
+    gap: 0;
+  }
+
+  .sidebar__brand-link {
+    flex: none;
+    justify-content: center;
+  }
+
+  .brand__mark {
+    width: 30px;
+    height: 30px;
+  }
+
+  .brand__text,
+  .brand__name,
+  .brand__sub,
+  .nav-link > .nav-link__label,
+  .nav-link > .nav-count,
+  .sidebar__backup {
+    display: none !important;
+  }
+
+  .sidebar__nav {
+    padding: 12px 10px;
+  }
+
+  .nav-link,
+  .app-shell.is-collapsed .nav-link {
+    justify-content: center;
+    padding: 0;
+    gap: 0;
+    min-height: 44px;
+  }
+
+  .nav-link .icon {
+    width: 19px;
+    height: 19px;
+  }
+
+  .sidebar__bottom {
+    padding: 10px;
+  }
+
+  .sidebar__bottom .nav-link {
+    justify-content: center;
+    padding: 0;
+    gap: 0;
+  }
+
+  .content {
+    padding: 22px 20px 44px;
+  }
+
+  .topbar {
+    padding-inline: 18px;
+    gap: 12px;
+  }
+
+  .topbar__search {
+    max-width: 380px;
+  }
+}
+
+/* Shared loading state */
+
+.loading-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+}
+
+.loading-overlay[hidden] {
+  display: none;
+}
+
+.loading-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-card);
+  color: var(--text-2);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.loading-spinner {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  animation: loading-spin 700ms linear infinite;
+}
+
+@keyframes loading-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-spinner {
+    animation: none;
+  }
+}
+
+/* Shared page header back link */
+
+.page-header .back-link {
+  margin: 0 0 4px;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.page-header .back-link a {
+  color: var(--text-2);
+  text-decoration: none;
+}
+
+.page-header .back-link a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}

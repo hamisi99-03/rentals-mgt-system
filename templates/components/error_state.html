@@ -1,0 +1,10 @@
+<div class="empty-state error-state" role="alert">
+  <div class="empty-state__icon">{% include 'components/icon.html' with name='alert' %}</div>
+  <h2 class="empty-state__title">{{ title|default:"Something went wrong" }}</h2>
+  <p class="empty-state__text">{{ text|default:"The app could not complete that action. Your data was not changed. Retry, or open Help and Support if it keeps happening." }}</p>
+  <div class="row">
+    <button type="button" class="btn btn--primary" onclick="window.location.reload()">Retry</button>
+    <a class="btn" href="{% url 'dashboard' %}">Back to dashboard</a>
+    <a class="btn" href="{% url 'help_page' %}">Help and Support</a>
+  </div>
+</div>

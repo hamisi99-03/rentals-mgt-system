@@ -96,6 +96,14 @@ class SettingsForm(forms.ModelForm):
         self.fields["brand_color"].choices = brand_choices
         self.fields["number_separator"].required = False
         self.fields["service_charge_amount"].required = False
+        self.fields["company_name"].label = "Building name"
+        self.fields["company_name"].help_text = (
+            "Shown in the sidebar header, invoices and receipts."
+        )
+        self.fields["address"].label = "Building address"
+        self.fields["address"].help_text = (
+            "Shown under the building name in the sidebar header."
+        )
         self.fields["vat_enabled"].help_text = (
             "VAT is not yet introduced. Leave this off; invoices will not show VAT lines."
         )

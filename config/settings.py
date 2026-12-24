@@ -76,6 +76,7 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "core.middleware.CurrentUserMiddleware",
     "core.middleware.IdleLockMiddleware",
+    "core.middleware.FriendlyErrorMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"

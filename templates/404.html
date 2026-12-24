@@ -3,11 +3,13 @@
 {% block title %}Page not found{% endblock %}
 
 {% block content %}
-  <div class="empty-state">
-    <h1 class="empty-state__title">Page not found</h1>
-    <p class="empty-state__text">That screen does not exist. Use the sidebar or the search box to continue.</p>
-    <a class="btn btn--primary" href="{% url 'dashboard' %}">Back to dashboard</a>
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Page not found</h1>
+      <p class="page-subtitle">That screen does not exist. Use the sidebar or the search box to continue.</p>
+    </div>
   </div>
+  {% include 'components/empty_state.html' with icon='alert' title='Page not found' text='That screen does not exist. Use the sidebar or the search box to continue.' %}
 {% endblock %}
 
 {% block auth_content %}

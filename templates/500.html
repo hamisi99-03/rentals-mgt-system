@@ -3,20 +3,20 @@
 {% block title %}Something went wrong{% endblock %}
 
 {% block content %}
-  <div class="empty-state">
-    <h1 class="empty-state__title">Something went wrong</h1>
-    <p class="empty-state__text">The app could not complete that action. Your data was not changed. Open Help &amp; support to export a support bundle; the full detail is in the app log.</p>
-    <div class="row">
-      <a class="btn btn--primary" href="{% url 'dashboard' %}">Back to dashboard</a>
-      <a class="btn" href="{% url 'help_page' %}">Help &amp; support</a>
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Something went wrong</h1>
+      <p class="page-subtitle">The app could not complete that action. Your data was not changed.</p>
     </div>
   </div>
+  {% include 'components/error_state.html' with title="We hit a problem" text="The details were written to the app log. Retry the page, or open Help and Support if it keeps happening." %}
 {% endblock %}
 
 {% block auth_content %}
   <div class="login-card">
     <h1>Something went wrong</h1>
     <p class="text-muted">The app could not complete that action. The full detail is in the app log.</p>
-    <a class="btn btn--primary btn--block" href="{% url 'login' %}">Try again</a>
+    <button type="button" class="btn btn--primary btn--block" onclick="window.location.reload()">Retry</button>
+    <a class="btn btn--block" href="{% url 'login' %}">Back to sign in</a>
   </div>
 {% endblock %}
